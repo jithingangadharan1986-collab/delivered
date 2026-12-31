@@ -13,10 +13,21 @@
 <main class="desk">
   <section>
     <h2>Bookings</h2>
+    <p id="which" class="quiet" role="status">Bookings made in this browser.</p>
     <p id="empty" hidden>No bookings yet. When someone books on this website or through another website's agent, it shows here.</p>
     <div id="bookings"></div>
-    <p class="quiet">This demo desk shows bookings made in this browser.</p>
-    <button type="button" class="plain" id="clear" hidden>Clear demo bookings</button>
+    <label id="count" class="tick" hidden><input type="checkbox"> <span>Take bookings off the free space we offer</span></label>
+    <div class="actions"><button type="button" class="plain" id="clear" hidden>Clear demo bookings</button><button type="button" class="plain" id="leave" hidden>Sign out</button></div>
+  </section>
+  <section id="staff" hidden>
+    <h2 id="staff-title">Staff sign-in</h2>
+    <p class="quiet" id="staff-lead">Staff see every booking, from any browser.</p>
+    <form id="staff-form" class="staff-form" novalidate>
+      <label>Email<input name="email" type="email" autocomplete="username" maxlength="120"></label>
+      <label>Password<input name="password" type="password" autocomplete="current-password" maxlength="72"></label>
+      <p class="error" id="staff-error" role="alert" hidden></p>
+      <div class="actions"><button type="submit" class="primary">Sign in</button><button type="button" class="link" id="staff-switch">Create a staff account</button></div>
+    </form>
   </section>
 </main>
 </body>

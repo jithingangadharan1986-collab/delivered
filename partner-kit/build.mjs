@@ -3,6 +3,8 @@
 //   node partner-kit/build.mjs southline --callers https://my-marketplace.example
 // --callers lists the websites that may start a booking. --helper is the address of the
 // helper that pays for visitors' AI use: without it, each visitor adds a key.
+// --database is a file with the database's addresses: without it, bookings
+// stay in the browser.
 // --out and --toolkit are optional.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
@@ -20,6 +22,7 @@ if (!partner || !existsSync(join(own, "partner.json"))) {
 const skill = resolve(option("--toolkit", join(kit, "../toolkit")));
 const callers = option("--callers", "http://127.0.0.1:8080").split(",");
 const helper = option("--helper", "");
+const database = option("--database", "");
 const p = JSON.parse(readFileSync(join(own, "partner.json"), "utf8"));
 const out = resolve(option("--out", join(kit, "../dist", partner)));
 const shared = join(kit, "shared");
@@ -29,6 +32,7 @@ const fill = (text, values) => text.replace(/\{\{([A-Z_]+)\}\}/g, (all, key) => 
 rmSync(out, { recursive: true, force: true });
 mkdirSync(join(out, "bridge"), { recursive: true });
 cpSync(join(shared, "js"), join(out, "js"), { recursive: true });
+writeFileSync(join(out, "js/database-config.js"), `// Written by build.mjs. The address is public: the database's own rules protect the data.\nexport const DATABASE = ${database ? JSON.stringify({ rows: JSON.parse(readFileSync(database, "utf8")).rows }) : "null"};\nexport const COMPANY = ${JSON.stringify(partner)};\n`);
 cpSync(join(own, "fonts"), join(out, "fonts"), { recursive: true });
 cpSync(join(own, "carrier.js"), join(out, "js/carrier.js"));
 cpSync(join(own, "favicon.svg"), join(out, "favicon.svg"));
@@ -62,7 +66,7 @@ const theme = read(join(shared, "assistant.css"))
   .replace(/--ns-font: [^;]+/, "--ns-font: inherit")
   .replace(/--ns-primary: [^;]+/, `--ns-primary: ${p.primary}`).replace(/--ns-accent: [^;]+/, `--ns-accent: ${p.accent}`)
   .replace(/--ns-border: [^;]+/, `--ns-border: ${p.border}`).replace("height: 720px", "height: 560px");
-writeFileSync(join(out, "styles.css"), `${read(join(own, "styles.css"))}\n${theme}`);
+writeFileSync(join(out, "styles.css"), `${read(join(own, "styles.css"))}\n${read(join(shared, "desk.css"))}\n${theme}`);
 writeFileSync(join(out, `${p.network}.hocon`), fill(read(join(shared, "network.hocon")), values));
 
 const manifest = JSON.parse(read(join(skill, "templates/agent-manifest.json"))
@@ -81,5 +85,8 @@ writeFileSync(join(out, "links.json"), JSON.stringify({ version: 1, networks: { 
 const open = ["agent-manifest.json", `${p.network}.network.json`, "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
 writeFileSync(join(out, "_headers"), `${open.map((f) => `/${f}\n  Access-Control-Allow-Origin: *`).join("\n")}\n/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n`);
 
+if (database) {
+  writeFileSync(join(out, "_redirects"), `/account-api/* ${JSON.parse(readFileSync(database, "utf8")).accounts}/:splat 200\n`);
+}
 const built = spawnSync(process.execPath, [join(skill, "scripts/build_network.mjs"), join(out, `${p.network}.hocon`), "--manifest", join(out, "agent-manifest.json")], { stdio: "inherit" });
 process.exit(built.status ?? 1);

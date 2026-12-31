@@ -4,6 +4,7 @@
 // language model.
 import { CITIES, kmBetween } from "./cities.js";
 import { DETAILS, detailErrors } from "./contact.js";
+import { Database } from "./database.js";
 
 /** The kinds of goods an agent (or a person, in the form) sorts a load into. */
 export const GOODS_CLASSES = {
@@ -30,6 +31,8 @@ export class CarrierBase {
 
   constructor(now = () => new Date()) {
     this.now = now;
+    this.bookedKg = {};
+    this.spaceReadAt = 0;
   }
 
   // --- A partner overrides these ------------------------------------------------------
@@ -63,11 +66,23 @@ export class CarrierBase {
   }
 
   // --- Space --------------------------------------------------------------------------
-  // Demo bookings do not use up space. They live in one browser, and a browser keeps this
-  // site's storage apart when another website's agent asks, so counting them would make
-  // the quote and the booking window disagree. A live company subtracts them on its server.
+  // Staff choose, on the booking desk, whether bookings use up space. It starts off, so the
+  // demo can be repeated. The database checks the space again when a booking is saved.
   freeKg(iso) {
-    return this.profile.freeByWeekday[CarrierBase.weekday(iso)] || 0;
+    return Math.max(0, (this.profile.freeByWeekday[CarrierBase.weekday(iso)] || 0) - (this.bookedKg[iso] || 0));
+  }
+  /** Read how much is booked on each day. Call it before a price: it asks at most every 15 seconds. */
+  async refreshSpace() {
+    if (!Database.ready || Date.now() - this.spaceReadAt < 15000) {
+      return;
+    }
+    this.spaceReadAt = Date.now();
+    try {
+      const days = await Database.rows("rpc/booked_space", `company=${Database.company}`, { visitor: true, wait: 4000 });
+      this.bookedKg = Object.fromEntries(days.map(({ day, kg }) => [day, Number(kg)]));
+    } catch {
+      // Without an answer, keep the space last read.
+    }
   }
   /** The next days this partner runs, with the space left on each. */
   schedule(count = 6) {
@@ -99,7 +114,7 @@ export class CarrierBase {
       cannotCarry: cannot,
       pricing: p.pricing,
       payment: "Paid to the driver at pickup. Nothing is charged online.",
-      demo: "Demo company. Bookings are simulated, do not use up space, and no truck is sent.",
+      demo: "Demo company. Bookings are simulated and no truck is sent.",
     };
   }
 
@@ -292,7 +307,8 @@ export class CarrierBase {
     return quote;
   }
 
-  book(load, details, via = "") {
+  /** Save a booking in the company's database. When that does not answer, this browser keeps it. */
+  async book(load, details, via = "") {
     const check = this.checkBooking(load);
     if (!check.ok) {
       return check;
@@ -311,8 +327,40 @@ export class CarrierBase {
         pickupAddress: details.pickupAddress.trim(), dropAddress: details.dropAddress.trim(),
       },
     };
+    const problem = await this.store(booking);
+    if (problem) {
+      this.spaceReadAt = 0;
+      return { ok: false, carrier: this.profile.name, reason: `${problem} Nothing was booked.` };
+    }
     this.save([booking, ...this.bookings()]);
-    return CarrierBase.receipt(booking, this.profile.name);
+    return { ...CarrierBase.receipt(booking, this.profile.name), ...(booking.onlyHere ? { keptOnlyInThisBrowser: true } : {}) };
+  }
+
+  /** Returns "" when the booking can stand, or the database's reason for refusing it. */
+  async store(booking) {
+    const { contact } = booking;
+    for (let attempt = 0; attempt < 5; attempt += 1) {
+      try {
+        await Database.add(`${Database.company}_bookings`, {
+          reference: booking.reference, route: booking.route, goods: booking.goods, weight_kg: Math.round(booking.weightKg), price: booking.price,
+          pickup_date: booking.pickupDate, deliver_date: booking.deliverDate, delivery: booking.delivery, via: booking.via,
+          contact_name: contact.name, phone: contact.phone, pickup_address: contact.pickupAddress, drop_address: contact.dropAddress,
+        }, { visitor: true });
+        return "";
+      } catch (error) {
+        if (error.code === "23505") {
+          booking.reference = this.newReference(); // Someone else has that number.
+        } else if (error.code === "P0001") {
+          return error.message;
+        } else if (error.code === "offline") {
+          booking.onlyHere = Database.ready;
+          return "";
+        } else {
+          return "Our booking system could not accept this booking.";
+        }
+      }
+    }
+    return "Our booking system could not find a free booking number. Try again.";
   }
 
   /** The booking without the shipper's own details, safe to give to another site's agent. */
@@ -333,8 +381,7 @@ export class CarrierBase {
     return reference;
   }
 
-  // Bookings live in this browser on this site's own origin. A live company would keep
-  // them on its server: replace bookings() and save() with calls to it.
+  // This browser keeps a copy of the bookings made in it, for the desk's view without an account.
   bookings() {
     try {
       const saved = JSON.parse(globalThis.localStorage?.getItem(CarrierBase.STORE_KEY) || "null");

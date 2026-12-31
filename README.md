@@ -76,6 +76,30 @@ websites, runs only their own agents, and always uses Claude Sonnet 5.6. When a 
 each visitor's use with a scrambled code of their network address, which changes daily. It
 does not store messages. If Claude's prices change, correct `PRICE` in the file.
 
+## Accounts and bookings
+
+The websites share one Neon Postgres database, with a separate table for each company:
+
+| Table | Who can read it |
+| --- | --- |
+| `southline_bookings`, `quickaxle_bookings` | That company's staff only |
+| `delivered_bookings`, `shippers` | Each shipper sees only their own |
+| `partner_staff` | Each person sees only their own row |
+
+`database/schema.sql` creates the tables and the rules that enforce this. `database/database.json`
+holds the database's web addresses, which are not secret. Neon's sign-in service keeps the passwords.
+Each website passes `/account-api/` on to it, so the sign-in cookie belongs to that website.
+
+- **Shippers** can continue as a guest, or create an account to see their bookings on any device.
+- **Staff** create an account on their company's booking desk. The owner then runs this in Neon's SQL Editor:
+  `select private.add_staff('person@example.com', 'southline');`
+- **Free space** stays the same after a booking, so the demo can be repeated. Staff can change that on the desk.
+- **If the database does not answer**, the websites still work and keep bookings in the browser.
+
+On this computer, bookings stay in the browser. To use this in your own copy, create a Neon project with
+its sign-in service and Data API on, without default grants. Run `database/schema.sql`, put your own
+addresses in `database/database.json`, and add your websites to the sign-in service's trusted domains.
+
 ## Change something
 
 | To change | Edit |
@@ -84,15 +108,17 @@ does not store messages. If Claude's prices change, correct `PRICE` in the file.
 | A partner's prices, rules, look or wording | `partner-kit/partners/<name>/` |
 | What all partners share | `partner-kit/shared/` |
 | The helper that pays for AI use | `helper/ai.mjs` |
+| Accounts, and who can read which bookings | `database/`, `partner-kit/shared/js/database.js` |
 
 `node start.mjs` builds before it runs, so restart it to see a change. To add a transport
 company, copy a folder in `partner-kit/partners/`, change it, and add its address to both
-`sites` files and its port to `start.mjs`.
+`sites` files and its port to `start.mjs`. Give it a bookings table, rules and rows like the others in
+`database/schema.sql`.
 
 ## Known limits
 
-- Bookings and sign-in are kept in one browser, and sign-in has no password.
-- Bookings do not reduce the free space shown, so the demo can be repeated. A live company would subtract them on its server.
+- Anyone can create an account, and email addresses are not checked. A forgotten password cannot be reset from the website.
+- A booking's price is worked out in the browser. A live company would check it again on its server.
 - Southline's lowest price can be read in its public code. A live company would keep it on a server.
 - Each half of a split load is booked separately. If the second fails, the first still stands.
 

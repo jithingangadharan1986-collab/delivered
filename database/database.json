@@ -1,0 +1,4 @@
+{
+  "rows": "https://ep-royal-bread-bsv4vck5.apirest.c-7.ap-southeast-1.aws.neon.tech/neondb/rest/v1",
+  "accounts": "https://ep-royal-bread-bsv4vck5.neonauth.c-7.ap-southeast-1.aws.neon.tech/neondb/auth"
+}

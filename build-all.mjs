@@ -38,8 +38,11 @@ const partners = Object.entries(sites).filter(([folder]) => folder !== "marketpl
 const callers = new URL(sites.marketplace).origin;
 // On the web, helper/ai.mjs pays for visitors' AI use. On this computer, add your own key.
 const helper = live ? new URL("api/ai/v1", sites.marketplace).href : process.env.DELIVERED_HELPER || "";
+// Accounts and bookings use the shared database on the web. On this computer they stay in
+// the browser, unless DELIVERED_DATABASE is set, so that tests do not fill the real one.
+const database = live || process.env.DELIVERED_DATABASE ? join(root, "database/database.json") : "";
 for (const partner of partners) {
-  run([join(root, "partner-kit/build.mjs"), partner.folder, "--toolkit", skill, "--out", join(root, "dist", partner.folder), "--callers", callers, ...(helper ? ["--helper", helper] : [])]);
+  run([join(root, "partner-kit/build.mjs"), partner.folder, "--toolkit", skill, "--out", join(root, "dist", partner.folder), "--callers", callers, ...(helper ? ["--helper", helper] : []), ...(database ? ["--database", database] : [])]);
 }
 
 // The marketplace
@@ -51,7 +54,8 @@ for (const item of ["js", "fonts", "favicon.svg", "site.js", "site-actions.js"])
   cpSync(join(from, item), join(out, item), { recursive: true });
 }
 cpSync(join(root, "partner-kit/shared/chat-follow.js"), join(out, "chat-follow.js"));
-for (const file of ["contact.js", "key-check.js"]) {
+writeFileSync(join(out, "js/database-config.js"), `// Written by build-all.mjs. The address is public: the database's own rules protect the data.\nexport const DATABASE = ${database ? JSON.stringify({ rows: JSON.parse(read(database)).rows }) : "null"};\nexport const COMPANY = "delivered";\n`);
+for (const file of ["contact.js", "key-check.js", "database.js"]) {
   cpSync(join(root, "partner-kit/shared/js", file), join(out, "js", file));
 }
 cpSync(join(skill, "runtime"), join(out, "runtime"), { recursive: true });
@@ -99,6 +103,9 @@ writeFileSync(join(out, "agent-manifest.json"), JSON.stringify(manifest, null, 2
 writeFileSync(join(out, "links.json"), JSON.stringify({ version: 1, networks: { delivered: {} } }, null, 2));
 const open = ["agent-manifest.json", "delivered.network.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
 writeFileSync(join(out, "_headers"), `${open.map((file) => `/${file}\n  Access-Control-Allow-Origin: *`).join("\n")}\n/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n`);
+if (database) {
+  writeFileSync(join(out, "_redirects"), `/account-api/* ${JSON.parse(read(database)).accounts}/:splat 200\n`);
+}
 run([join(skill, "scripts/build_network.mjs"), join(out, "delivered.hocon"), "--manifest", join(out, "agent-manifest.json")]);
 
 // The helper goes only to the marketplace's site. The other two get an empty folder.

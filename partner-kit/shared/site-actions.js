@@ -4,9 +4,9 @@ import { LoadActions } from "./js/load-actions.js";
 
 /** Calls the runtime's registry with a register(definition) method. */
 export function registerActions(actions) {
-  actions.register(LoadActions.info(() => App.page.readState()));
-  actions.register(LoadActions.quote((load) => App.page.quote(load)));
-  actions.register(LoadActions.options((load) => App.page.carrier.options(load)));
+  actions.register(LoadActions.info(async () => { await App.page.carrier.refreshSpace(); return App.page.readState(); }));
+  actions.register(LoadActions.quote(async (load) => { await App.page.carrier.refreshSpace(); return App.page.quote(load); }));
+  actions.register(LoadActions.options(async (load) => { await App.page.carrier.refreshSpace(); return App.page.carrier.options(load); }));
   actions.register(LoadActions.placeBooking((args) => {
     const { load, details } = LoadActions.split(args);
     return App.page.book(load, details);

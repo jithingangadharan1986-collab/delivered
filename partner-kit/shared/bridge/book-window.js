@@ -15,8 +15,9 @@ function element(tag, text = "", className = "") {
 }
 
 export class BookWindow {
-  static start(load, context) {
+  static async start(load, context) {
     const carrier = new Carrier();
+    await carrier.refreshSpace();
     const check = carrier.checkBooking(load);
     let caller = "another website";
     try {
@@ -101,7 +102,7 @@ export class BookWindow {
   static form(state, holder) {
     const form = element("form", "", "details");
     form.noValidate = true;
-    form.append(element("p", `${state.caller}'s agent gets only the booking number and what was booked.`, "quiet"));
+    form.append(element("p", `${state.caller}'s agent gets only the booking number and what was booked. This is a demo, so you can use made-up details.`, "quiet"));
     for (const field of DETAILS) {
       const label = element("label", field.label);
       const input = document.createElement("input");
@@ -143,13 +144,16 @@ export class BookWindow {
     return row;
   }
 
-  static finish(state, details) {
-    const done = state.carrier.book(state.load, details, state.caller);
+  static async finish(state, details) {
+    for (const button of state.main.querySelectorAll("button")) {
+      button.disabled = true;
+    }
+    const done = await state.carrier.book(state.load, details, state.caller);
     state.main.replaceChildren(
       element("h1", done.ok ? "Booked" : "Not booked"),
-      element("p", done.ok ? `Your booking number is ${done.bookingNumber}. It also shows on ${state.caller}.` : done.reason),
+      element("p", done.ok ? `Your booking number is ${done.bookingNumber}. It also shows on ${state.caller}.${done.keptOnlyInThisBrowser ? " Our booking system isn't answering, so only this browser has a record of it." : ""}` : done.reason),
     );
     // A moment to read the result: the calling website closes this window when it has it.
-    setTimeout(() => state.resolve(done), done.ok ? 1200 : 0);
+    setTimeout(() => state.resolve(done), done.ok ? 1200 : 2500);
   }
 }

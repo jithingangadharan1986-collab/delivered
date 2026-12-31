@@ -82,7 +82,8 @@ textarea { width: 100%; resize: vertical; padding: 14px 16px; border: 1.5px soli
 .stone li strong { display: flex; justify-content: space-between; gap: 12px; }
 .stone .go { margin-top: auto; font-size: 16px; }
 .stone:not(:first-child) .go { background: #fff; border: 1.5px solid var(--ink); }
-.plain-title { font-size: 36px; font-weight: 900; margin: 8px 0 20px; }
+.plain-title { font-size: 36px; font-weight: 900; margin: 8px 0 6px; }
+#sign-in .tabs { margin: 0; } #sign-in .tabs button { padding: 3px 6px 0; }
 .empty { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 28px; font-size: 18px; }
 #bookings article { display: flex; flex-wrap: wrap; gap: 12px 40px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 22px 24px; margin-bottom: 14px; }
 #bookings h2 { font-size: 22px; } #bookings p { margin: 0; }

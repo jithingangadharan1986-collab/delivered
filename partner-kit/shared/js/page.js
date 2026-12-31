@@ -20,8 +20,9 @@ class PartnerPage {
     const first = this.carrier.schedule(3)[1].date;
     form.elements.pickupDate.min = CarrierBase.addDays(this.carrier.today(), 1);
     form.elements.pickupDate.value = first;
-    form.addEventListener("submit", (event) => {
+    form.addEventListener("submit", async (event) => {
       event.preventDefault();
+      await this.carrier.refreshSpace();
       this.showQuote(this.readForm(form));
     });
     $("#book-form").addEventListener("submit", (event) => {
@@ -30,6 +31,7 @@ class PartnerPage {
     });
     this.showSchedule();
     this.showRefusals();
+    this.carrier.refreshSpace().then(() => this.showSchedule());
   }
 
   fill(select, options, chosen) {
@@ -90,7 +92,7 @@ class PartnerPage {
     return quote;
   }
 
-  submitBooking() {
+  async submitBooking() {
     const form = $("#book-form");
     const details = Object.fromEntries(new FormData(form));
     const errors = this.carrier.detailErrors(details);
@@ -108,24 +110,31 @@ class PartnerPage {
       first.focus();
       return;
     }
-    this.book({ ...this.lastLoad, agreedPrice: this.lastQuote.price }, details);
+    const button = form.querySelector("button[type=submit]");
+    button.disabled = true;
+    try {
+      await this.book({ ...this.lastLoad, agreedPrice: this.lastQuote.price }, details);
+    } finally {
+      button.disabled = false;
+    }
   }
 
-  book(load, details) {
-    const done = this.carrier.book(load, details, "this website");
+  async book(load, details) {
+    const done = await this.carrier.book(load, details, "this website");
     const box = $("#booked");
     box.hidden = false;
     box.className = done.ok ? "booked" : "result refused";
     box.replaceChildren();
     const line = document.createElement("p");
     line.textContent = done.ok
-      ? `Booked. Your booking number is ${done.bookingNumber}. We pick up on ${done.pickup} and deliver ${done.delivery}. Pay the driver ${done.priceText} at pickup.`
+      ? `Booked. Your booking number is ${done.bookingNumber}. We pick up on ${done.pickup} and deliver ${done.delivery}. Pay the driver ${done.priceText} at pickup.${done.keptOnlyInThisBrowser ? " Our booking system isn't answering, so only this browser has a record of it." : ""}`
       : done.reason;
     box.append(line);
     if (done.ok) {
       $("#book-form").hidden = true;
       $("#book-form").reset();
-      this.showSchedule();
+      this.carrier.spaceReadAt = 0;
+      this.carrier.refreshSpace().then(() => this.showSchedule());
     }
     return done;
   }

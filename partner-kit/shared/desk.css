@@ -1,0 +1,7 @@
+/* The booking desk's sign-in and settings. */
+.staff-form { display: grid; gap: 16px; max-width: 420px; }
+.staff-form p { margin: 0; }
+.desk .actions { align-items: center; margin-top: 16px; }
+.staff-form .actions { margin-top: 0; }
+.tick { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; margin-top: 16px; }
+.tick input { width: 22px; min-height: 22px; flex: none; accent-color: var(--brand); }

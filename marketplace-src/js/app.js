@@ -1,4 +1,4 @@
-// The Delivered page: signing in, asking for a plan, showing plans and keeping bookings.
+// The Delivered page: accounts, asking for a plan, showing plans and keeping bookings.
 // The agent's actions (site-actions.js) call the same object as the buttons.
 import { CARRY, REFUSE, clearlyRefused } from "./cargo.js";
 import { CITIES, PARTNERS } from "./network.js";
@@ -6,6 +6,7 @@ import { Planner } from "./planner.js";
 import { CONTACT_KEY, cleanDetails, clearErrorsOnInput, detailErrors, showErrors } from "./contact.js";
 import { PartnerChoice } from "./partner-choice.js";
 import { PartnerSpace } from "./partner-space.js";
+import { Database, accountProblem } from "./database.js";
 
 const $ = (selector) => document.querySelector(selector);
 const DAY_MS = 86400000;
@@ -64,12 +65,17 @@ class DeliveredPage {
       event.preventDefault();
       this.submitDetails();
     });
-    $("#clear-bookings").addEventListener("click", () => {
-      if (window.confirm("Clear this list? Each partner's desk keeps its own.")) {
-        Store.set("bookings", []);
-        this.showBookings();
-      }
+    $("#clear-bookings").addEventListener("click", () => this.clearBookings());
+    $("#sign-in form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.submitSignIn();
     });
+    $("#sign-cancel").addEventListener("click", () => $("#sign-in").close());
+    for (const button of document.querySelectorAll("[data-sign]")) {
+      button.addEventListener("click", () => this.signMode(button.dataset.sign));
+    }
+    $("#save-to-account").addEventListener("click", () => this.signIn("create"));
+    window.addEventListener("focus", () => this.syncBookings());
     clearErrorsOnInput($("#details-form"));
     $("#details-cancel").addEventListener("click", () => $("#details").close());
     this.choice = new PartnerChoice(PARTNERS);
@@ -77,6 +83,7 @@ class DeliveredPage {
     this.showAccount();
     this.showBookings();
     this.showSpace();
+    this.syncBookings();
   }
 
   // --- Dates, in India ----------------------------------------------------------------
@@ -153,31 +160,96 @@ class DeliveredPage {
       button.setAttribute("aria-pressed", String(button.dataset.mode === name));
     }
   }
-  get account() {
-    return Store.get("account", null);
+  /** Where this browser keeps something for the account signed in, or for a guest. */
+  own(key) {
+    return Database.session ? `${key}-${Database.session.userId}` : key;
   }
-  /** Resolves true once someone is signed in, false when they cancel. */
-  signIn() {
+  /** Who is shipping: {name, company, member} or null. A guest is known only to this browser. */
+  get account() {
+    return this.member ?? Store.get("account", null);
+  }
+  /** The person signed in with an account, as last read, or null. */
+  get member() {
+    const { session } = Database;
+    return session ? { name: session.email.split("@")[0], company: "", ...Store.get(this.own("member"), {}), member: true } : null;
+  }
+  /** Show the sign-in box. Resolves true once someone is known, false when they cancel. */
+  signIn(mode = "guest") {
     const dialog = $("#sign-in");
+    $("#sign-tabs").hidden = !Database.ready;
+    this.signMode(mode);
     return new Promise((resolve) => {
-      dialog.addEventListener("close", () => {
-        const form = dialog.querySelector("form");
-        const name = form.elements.name.value.trim();
-        if (dialog.returnValue === "ok" && name) {
-          Store.set("account", { name, company: form.elements.company.value.trim() });
-          this.showAccount();
-        }
-        resolve(Boolean(this.account));
-      }, { once: true });
-      dialog.returnValue = "";
+      dialog.addEventListener("close", () => resolve(Boolean(this.account)), { once: true });
       dialog.showModal();
     });
   }
-  signOut() {
+  signMode(mode) {
+    const words = {
+      guest: ["Continue as a guest", "Your bookings list stays in this browser. The companies you book with keep their own copy.", "Continue"],
+      enter: ["Sign in", "See your bookings from any device.", "Sign in"],
+      create: ["Create an account", "Your bookings are saved to your account. This demo can't email you a new password, so keep yours safe.", "Create account"],
+    };
+    this.signing = mode;
+    const form = $("#sign-in form");
+    [$("#sign-title").textContent, $("#sign-lead").textContent, $("#sign-go").textContent] = words[mode];
+    for (const button of document.querySelectorAll("[data-sign]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.sign === mode));
+    }
+    for (const label of form.querySelectorAll("[data-for]")) {
+      label.hidden = !label.dataset.for.split(" ").includes(mode);
+    }
+    form.elements.password.autocomplete = mode === "create" ? "new-password" : "current-password";
+    $("#sign-stop").hidden = true;
+  }
+  async submitSignIn() {
+    const { name: nameField, company: companyField, email: emailField, password: passwordField } = $("#sign-in form").elements;
+    const [name, company, email, password] = [nameField.value.trim(), companyField.value.trim(), emailField.value.trim(), passwordField.value];
+    const mode = this.signing;
+    let problem = mode !== "enter" && !name ? "Enter your name." : mode === "guest" ? "" : accountProblem(email, password, mode === "create");
+    if (!problem && mode === "guest") {
+      Store.set("account", { name, company });
+    } else if (!problem) {
+      $("#sign-go").disabled = true;
+      try {
+        await (mode === "create" ? this.join(name, company, email, password) : Database.signIn(email, password));
+      } catch (error) {
+        problem = error.message;
+      }
+      $("#sign-go").disabled = false;
+    }
+    $("#sign-stop").textContent = problem;
+    $("#sign-stop").hidden = !problem;
+    if (!problem) {
+      passwordField.value = "";
+      $("#sign-in").close();
+      this.showAccount();
+      this.showBookings();
+      this.syncBookings(true);
+    }
+  }
+  /** Create the account and move this browser's bookings into it. */
+  async join(name, company, email, password) {
+    await Database.createAccount(name, email, password);
+    Store.set(this.own("member"), { name, company, unsaved: true });
+    Store.set(this.own("bookings"), Store.get("bookings", []).map((item) => ({ ...item, unsaved: true })));
+    Store.set("bookings", []);
+    Store.set("account", null);
+  }
+  async signOut() {
+    if (Database.session) {
+      await this.syncBookings(true);
+      if (Store.get(this.own("bookings"), []).some((item) => item.unsaved) && !window.confirm("Some bookings are not saved to your account yet. Sign out and lose them from this list?")) {
+        return;
+      }
+      Store.set(this.own("member"), {});
+      Store.set(this.own("bookings"), []);
+      await Database.signOut();
+    }
     Store.set("account", null);
     Store.memory.account = null;
     this.details = null;
     this.showAccount();
+    this.showBookings();
   }
   showAccount() {
     const account = this.account;
@@ -397,7 +469,7 @@ class DeliveredPage {
     form.dropAddress.value = this.detailsRoute === route ? known.dropAddress : "";
     showErrors($("#details-form"), {});
     const names = [...new Set(plan.parts.map((part) => part.carrier))].join(" and ");
-    $("#details-lead").textContent = `Type this once. Only ${names} will receive it, on their own websites. Our AI agents never see it. By continuing, you let our agent ask ${names} to book plan ${plan.id}, and you confirm each booking yourself.`;
+    $("#details-lead").textContent = `Type this once. Only ${names} will receive it, on their own websites. Our AI agents never see it. By continuing, you let our agent ask ${names} to book plan ${plan.id}, and you confirm each booking yourself. This is a demo, so you can use made-up details.`;
     $("#details").showModal();
     form.phone.focus();
   }
@@ -554,12 +626,13 @@ class DeliveredPage {
     if (!/^[A-Z]{2}-\d{5}$/.test(booking.bookingNumber)) {
       return { ok: false, reason: "That is not a booking number a partner gives. Nothing was saved." };
     }
-    const list = Store.get("bookings", []);
+    const list = this.bookings;
     if (list.some((item) => item.bookingNumber === booking.bookingNumber)) {
       return { ok: true, note: "This booking was already on the shipper's list." };
     }
-    Store.set("bookings", [booking, ...list]);
+    this.bookings = [this.member ? { ...booking, unsaved: true } : booking, ...list];
     this.showBookings();
+    this.syncBookings(true);
     const i = this.order ? this.order.plan.parts.findIndex((part, k) => !this.order.booked[k] && part.carrier === booking.carrier && part.weightKg === booking.weightKg) : -1;
     if (i >= 0) {
       this.order.booked[i] = booking.bookingNumber;
@@ -570,8 +643,85 @@ class DeliveredPage {
     }
     return { ok: true, note: "Shown on the shipper's Bookings page." };
   }
+  /** The list for whoever is using the page. A member's list is a copy of the one in their account. */
+  get bookings() {
+    return Store.get(this.own("bookings"), []);
+  }
+  set bookings(list) {
+    Store.set(this.own("bookings"), list);
+  }
+  /** Send what the account does not have yet, then read the account's list. One at a time. */
+  syncBookings(now = false) {
+    if (!Database.session || (!now && Date.now() - (this.syncedAt ?? 0) < 15000)) {
+      return Promise.resolve();
+    }
+    this.syncedAt = Date.now();
+    this.syncing = (this.syncing ?? Promise.resolve()).then(() => this.sync()).catch((error) => {
+      this.trouble = error.message;
+    }).then(() => {
+      this.showAccount();
+      this.showBookings();
+    });
+    return this.syncing;
+  }
+  async sync() {
+    const user = Database.session?.userId;
+    if (!user) {
+      return;
+    }
+    const same = () => Database.session?.userId === user;
+    const profile = Store.get(this.own("member"), {});
+    if (profile.unsaved) {
+      await Database.add("shippers", { name: profile.name, company: profile.company }, { repeat: true });
+      Store.set(this.own("member"), { name: profile.name, company: profile.company });
+    } else {
+      const [found] = await Database.rows("shippers", "select=name,company");
+      if (found && same()) {
+        Store.set(this.own("member"), found);
+      }
+    }
+    const waiting = this.bookings.filter((item) => item.unsaved);
+    if (waiting.length) {
+      await Database.add("delivered_bookings", waiting.map((item) => ({
+        booking_number: item.bookingNumber, carrier: item.carrier, route: item.route, goods: item.goods, weight_kg: Math.round(item.weightKg),
+        price_text: item.priceText, pickup: item.pickup, delivery: item.delivery,
+      })), { repeat: true });
+    }
+    const rows = await Database.rows("delivered_bookings", "select=*&order=created_at.desc&limit=200");
+    if (!same()) {
+      return;
+    }
+    const saved = rows.map((row) => ({
+      bookingNumber: row.booking_number, carrier: row.carrier, route: row.route, goods: row.goods, weightKg: row.weight_kg,
+      priceText: row.price_text, pickup: row.pickup, delivery: row.delivery,
+    }));
+    const newer = this.bookings.filter((item) => item.unsaved && !saved.some((row) => row.bookingNumber === item.bookingNumber));
+    this.bookings = [...newer, ...saved];
+    this.trouble = "";
+  }
+  async clearBookings() {
+    if (!window.confirm(Database.session ? "Clear this list from your account? This cannot be undone. Each partner's desk keeps its own." : "Clear this list? Each partner's desk keeps its own.")) {
+      return;
+    }
+    if (Database.session) {
+      try {
+        await Database.remove("delivered_bookings", "booking_number=not.is.null");
+      } catch (error) {
+        this.trouble = error.message;
+        this.showBookings();
+        return;
+      }
+    }
+    this.bookings = [];
+    this.showBookings();
+  }
   showBookings() {
-    const list = Store.get("bookings", []);
+    const list = this.bookings;
+    const { session } = Database;
+    $("#bookings-where").textContent = !session ? "Kept in this browser only."
+      : this.trouble ? `${this.trouble} This is the list as we last read it.` : `Saved to your account, ${session.email}.`;
+    $("#bookings-where").hidden = !Database.ready;
+    $("#save-to-account").hidden = !Database.ready || Boolean(session);
     $("#booking-count").textContent = `(${list.length})`;
     $("#booking-count").hidden = list.length === 0;
     $("#no-bookings").hidden = list.length > 0;
