@@ -40,6 +40,13 @@ nav [data-view][aria-current] { border-bottom-color: var(--yellow); }
 textarea { width: 100%; resize: vertical; padding: 14px 16px; border: 1.5px solid var(--edge); border-radius: 6px; font-size: 18px; line-height: 1.45; color: var(--ink); }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
 .hint { flex: 1 1 180px; font-size: 15px; color: var(--mute); }
+.asking { margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--line); font-size: 15px; }
+.asking p { margin: 0; color: var(--mute); }
+.asking summary { display: inline-flex; align-items: center; min-height: 44px; color: var(--green); font-weight: 700; text-decoration: underline; cursor: pointer; }
+#ask-list { max-height: 220px; overflow-y: auto; }
+#ask-list label { display: grid; grid-template-columns: 20px 1fr; align-items: center; gap: 0 12px; min-height: 44px; padding: 6px 0; font-size: 16px; font-weight: 700; }
+#ask-list input { width: 20px; height: 20px; accent-color: var(--green); }
+#ask-list small { grid-column: 2; font-size: 14px; font-weight: 400; color: var(--mute); }
 .fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, 40%)), 1fr)); gap: 14px 16px; }
 .full { grid-column: 1 / -1; }
 .fields label, dialog label { display: grid; gap: 6px; font-size: 15px; font-weight: 700; min-width: 0; }

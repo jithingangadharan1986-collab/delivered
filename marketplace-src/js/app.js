@@ -4,6 +4,7 @@ import { CARRY, REFUSE, clearlyRefused } from "./cargo.js";
 import { CITIES, PARTNERS } from "./network.js";
 import { Planner } from "./planner.js";
 import { CONTACT_KEY, cleanDetails, clearErrorsOnInput, detailErrors, showErrors } from "./contact.js";
+import { PartnerChoice } from "./partner-choice.js";
 import { PartnerSpace } from "./partner-space.js";
 
 const $ = (selector) => document.querySelector(selector);
@@ -71,6 +72,8 @@ class DeliveredPage {
     });
     clearErrorsOnInput($("#details-form"));
     $("#details-cancel").addEventListener("click", () => $("#details").close());
+    this.choice = new PartnerChoice(PARTNERS);
+    this.choice.show();
     this.showAccount();
     this.showBookings();
     this.showSpace();
@@ -190,7 +193,7 @@ class DeliveredPage {
       this.stop("#type-stop", `We can't carry ${refused.name.toLowerCase()}`, `${refused.why} Nothing was sent to our partners.`);
       return;
     }
-    this.ask(text);
+    this.ask(text, "#type-stop");
   }
   checkProduct() {
     const refused = REFUSE.find((item) => item.name === $("#list-form").elements.product.value);
@@ -216,13 +219,18 @@ class DeliveredPage {
     }
     const kg = Number(form.weightKg.value).toLocaleString("en-IN");
     const budget = form.budget.value ? ` My budget is ₹${Number(form.budget.value).toLocaleString("en-IN")}.` : "";
-    this.ask(`I need to move ${kg} kg of ${form.product.value.toLowerCase()} from ${form.from.value} to ${form.to.value}. They're ready on ${DeliveredPage.longDay(form.ready.value)} and must arrive by ${DeliveredPage.longDay(form.by.value)}.${budget}`);
+    this.ask(`I need to move ${kg} kg of ${form.product.value.toLowerCase()} from ${form.from.value} to ${form.to.value}. They're ready on ${DeliveredPage.longDay(form.ready.value)} and must arrive by ${DeliveredPage.longDay(form.by.value)}.${budget}`, "#list-stop");
   }
-  /** Sign in if needed, then put the words to the agent in the chat. */
-  async ask(text) {
+  /** Sign in if needed, note who may be asked, then put the words to the agent in the chat. */
+  async ask(text, where) {
+    if (this.choice.ticked.length === 0) {
+      this.stop(where, "No partner is ticked", "Open Choose who we ask, below, and tick at least one.");
+      return;
+    }
     if (!this.account && !(await this.signIn())) {
       return;
     }
+    this.choice.allowTicked();
     this.clearPlans();
     this.say(text);
   }

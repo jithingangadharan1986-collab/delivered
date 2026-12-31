@@ -67,7 +67,7 @@ const samples = [
 ];
 const assistant = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\s*/, "")
   .replace("Ask <Site name>", "Plan it with our agent")
-  .replace(/<p>TODO:[^<]*<\/p>/, "<p>You approve each partner before our agent contacts it, and you confirm every booking yourself.</p>")
+  .replace(/<p>TODO:[^<]*<\/p>/, "<p>Our agent asks only the partners you allow, and you confirm every booking yourself.</p>")
   .replace('<div data-ns-slot="settings"></div>', '<div id="plans" role="region" aria-label="Your plans" hidden></div>\n    <div data-ns-slot="settings"></div>');
 writeFileSync(join(out, "index.html"), read(join(from, "index.html")).replace("{{ASSISTANT}}", () => assistant));
 const theme = read(join(root, "partner-kit/shared/assistant.css"))

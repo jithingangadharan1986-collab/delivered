@@ -28,7 +28,7 @@ key on Delivered covers the partners' agents too. A Claude key uses Sonnet 5.6.
 ## How the agents work together
 
 1. `delivered_planner` reads the request. `cargo_checker` judges goods that are not plainly allowed.
-2. The planner asks each partner's agent, after the shipper agrees to each one.
+2. The planner asks the partners' agents. Selecting "Plan my shipment" allows every ticked partner at once: the page names them first, and the shipper can leave any out.
 3. Partners answer with days, weights and prices from their own rules (`find_options`).
 4. `js/planner.js` compares every one-truck and two-truck plan. The agent explains the trade-off.
 5. The shipper chooses and types their contact details once, in Delivered. The details go to each

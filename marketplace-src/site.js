@@ -134,8 +134,8 @@ export class AssistantMount {
   }
 
   /**
-   * Ask the visitor, with the runtime's consent card, whether to contact a partner site.
-   * Focus the card while it waits, then put focus back in the chat.
+   * Decide whether to contact a partner site. The shipper's choice on the page covers it,
+   * or one card does when they typed straight into the chat.
    *
    * :param info: What the card shows, such as the partner's label and host and the request.
    * :return: The card's answer, unchanged: "allow", "always" or "decline". The runtime
@@ -146,9 +146,24 @@ export class AssistantMount {
     if (App.page.approvedToBook(info.peerOrigin)) {
       return "allow";
     }
+    // One choice covers every partner, so most calls need no card at all.
+    // The message's own bubble marks the turn: "New chat" starts the count of messages again.
+    const turn = [...document.querySelectorAll("#ns-msgs .ns-msg.user")].at(-1);
+    return App.page.choice.decide(info, AssistantMount.card, turn);
+  }
+
+  /**
+   * Show the runtime's consent card and give its answer.
+   *
+   * :param info: What the card shows.
+   * :return: "allow", "always" or "decline".
+   */
+  static async card(info) {
     // defaultConsent() adds the card at once. The card has no role, and the stylesheet
     // hides the status line while it waits, so name the card and focus its title.
     const answer = AssistantMount.defaultConsent(info);
+    // Allow already covers the whole visit here, so a second button would only confuse.
+    [...document.querySelectorAll("#ns-msgs .ns-consent [data-d=always]")].at(-1)?.remove();
     AssistantMount.focusConsentCard();
     const decision = await answer;
     // Answering the card removes its buttons, so focus may fall to the page body.

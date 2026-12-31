@@ -1,0 +1,4 @@
+# One repository, three sites. A push rebuilds a site only when its own files would change.
+# Each site's build command and publish directory are set in Netlify: see README.md.
+[build]
+  ignore = "node skip-unchanged.mjs"
