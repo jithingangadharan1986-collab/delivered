@@ -1,5 +1,6 @@
 // Quickaxle Express: direct vans. Next day on shorter routes, at a fixed price.
 import { CarrierBase } from "./carrier-base.js";
+import { CITIES, kmBetween } from "./cities.js";
 
 export class Carrier extends CarrierBase {
   static MAX_KM = 600;
@@ -37,6 +38,19 @@ export class Carrier extends CarrierBase {
     return km > Carrier.MAX_KM
       ? `${load.from} to ${load.to} is about ${km.toLocaleString("en-IN")} km. We only take routes we can finish by the next day, up to ${Carrier.MAX_KM} km.`
       : "";
+  }
+
+  /** Serving two cities does not mean serving the road between them, so list the pairs. */
+  info() {
+    const pairs = CITIES.flatMap((from, i) => CITIES.slice(i + 1).map((to) => ({ name: `${from} and ${to}`, km: kmBetween(from, to) })));
+    return {
+      ...super.info(),
+      routes: {
+        rule: `Only between cities up to ${Carrier.MAX_KM} km apart, in either direction.`,
+        weGoBetween: pairs.filter((pair) => pair.km <= Carrier.MAX_KM).map((pair) => pair.name),
+        weDoNotGoBetween: pairs.filter((pair) => pair.km > Carrier.MAX_KM).map((pair) => `${pair.name}, about ${pair.km.toLocaleString("en-IN")} km`),
+      },
+    };
   }
 
   /** Tell planners how the load is collected, so they need not ask. */
