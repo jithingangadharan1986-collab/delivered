@@ -98,6 +98,15 @@ class DeliveredPage {
     return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T00:00:00Z`));
   }
 
+  /** "Thu 7 Jan" in place of "2027-01-07" or "Thursday 2027-01-07", as an agent may write it. */
+  static readable(text) {
+    const short = new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "short", day: "numeric", month: "short" });
+    return String(text).replace(/(?:\b(?:mon|tue|wed|thu|fri|sat|sun)[a-z]*,? +)?\b(\d{4}-\d{2}-\d{2})\b/gi, (all, iso) => {
+      const day = new Date(`${iso}T00:00:00Z`);
+      return Number.isNaN(day.getTime()) ? all : short.format(day).replace(",", "");
+    });
+  }
+
   example() {
     const [ready, by] = DeliveredPage.exampleDays();
     return `I need to move 1,500 kg of auto parts from Bengaluru to Chennai. They're ready on ${DeliveredPage.longDay(ready)} and must arrive by ${DeliveredPage.longDay(by)}. The boxes can be stacked and nothing is fragile. Please collect from our door. Someone in Chennai can receive it until 9 pm.`;
@@ -414,6 +423,8 @@ class DeliveredPage {
     }
     const { plan } = this.order;
     const part = plan.parts[i];
+    Object.assign(this.order, { active: i, starting: true, cards: document.querySelectorAll("#ns-msgs .ns-action-window").length });
+    this.followOrder();
     this.approved = new URL(PARTNERS.find((partner) => partner.name === part.carrier)?.url || "about:blank").host;
     const count = plan.parts.length > 1 ? ` This is part ${i + 1} of ${plan.parts.length}.` : "";
     this.say(`I choose plan ${plan.id}. Please book this part now: ${part.weightKg} kg of ${this.plans.need.goods} with ${part.carrier}, collected on ${part.pickupDate}, for ${part.priceText}.${count} My contact details are ready.`);
@@ -435,8 +446,65 @@ class DeliveredPage {
     }
     return { ok: true, note: `The details are ready and go to ${carrier} privately.`, sly_data: { [CONTACT_KEY]: this.details } };
   }
+  /** The company's own Open button, in the chat, while it waits to be selected. */
+  static opener() {
+    return document.querySelector('#ns-msgs .ns-action-window [data-d="open"]');
+  }
+  /** Where the booking under way has got to: "", "prepare", "open" or "confirm". */
+  orderStep() {
+    if (!this.order.starting && !this.agentIsWorking()) {
+      return "";
+    }
+    if (this.order.booked[this.order.active]) {
+      return "finish";
+    }
+    if (DeliveredPage.opener()) {
+      return "open";
+    }
+    const cards = [...document.querySelectorAll("#ns-msgs .ns-action-window")];
+    if (cards.length === this.order.cards) {
+      return "prepare";
+    }
+    return cards.at(-1).textContent.includes("Cancelled") ? "finish" : "confirm";
+  }
+  /** Keep the order's buttons in step with the agent, so none is offered that cannot work yet. */
+  followOrder() {
+    const order = this.order;
+    const chat = $("#ns-msgs");
+    const bar = $(".ns-inputbar");
+    this.follower?.disconnect();
+    if (!chat || !bar) {
+      order.starting = false;
+      return;
+    }
+    let shown = null;
+    const update = () => {
+      if (this.order !== order) {
+        this.follower?.disconnect();
+        return;
+      }
+      if (this.agentIsWorking()) {
+        order.starting = false;
+      }
+      const step = this.orderStep();
+      if (step !== shown) {
+        shown = step;
+        this.showOrder();
+      }
+    };
+    this.follower = new MutationObserver(update);
+    this.follower.observe(chat, { childList: true, subtree: true });
+    this.follower.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
+    // If the agent never starts, such as with a wrong key, offer the button again.
+    setTimeout(() => {
+      order.starting = false;
+      update();
+    }, 10000);
+    update();
+  }
   showOrder() {
-    const { plan, booked } = this.order;
+    const { plan, booked, active } = this.order;
+    const step = this.orderStep();
     const list = node("ol", "", "parts");
     plan.parts.forEach((part, i) => {
       const row = node("li");
@@ -445,16 +513,30 @@ class DeliveredPage {
       row.append(words);
       if (booked[i]) {
         row.append(node("span", `Booked: ${booked[i]}`, "done"));
+      } else if (step === "open" && i === active) {
+        const button = node("button", `Open ${part.carrier}`, "go");
+        button.type = "button";
+        button.addEventListener("click", () => DeliveredPage.opener()?.click());
+        row.append(button);
+      } else if (step && step !== "finish" && i === active) {
+        row.append(node("span", step === "confirm" ? "Waiting for you to confirm" : "Getting ready…", "busy"));
       } else {
         const button = node("button", `Book with ${part.carrier}`, "go");
         button.type = "button";
+        button.disabled = Boolean(step);
         button.addEventListener("click", () => this.bookPart(i));
         row.append(button);
       }
       list.append(row);
     });
     const left = booked.filter((item) => !item).length;
-    const lead = left === 0 ? "Everything is booked. Consider it delivered." : left < booked.length ? "One part is booked and stands on its own. Book the other to complete the plan." : "Open the company's window in the chat above, then confirm.";
+    const now = plan.parts[active]?.carrier;
+    const steps = {
+      prepare: `Our agent is setting up your booking with ${now}. This takes a few seconds.`,
+      open: `${now} is ready. Open its window, check the details and confirm there.`,
+      confirm: `Confirm the booking in ${now}'s window.`,
+    };
+    const lead = steps[step] ? steps[step] : left === 0 ? "Everything is booked. Consider it delivered." : left < booked.length ? "One part is booked and stands on its own. Book the other to complete the plan." : "Nothing is booked yet. Book each part when you're ready.";
     const note = node("p", lead, "lead");
     note.id = "order-note";
     note.setAttribute("role", "status");
@@ -501,7 +583,7 @@ class DeliveredPage {
       const middle = node("div");
       middle.append(node("strong", item.carrier), node("p", item.bookingNumber));
       const right = node("div");
-      right.append(node("strong", `Arrives ${item.delivery}`), node("p", `Collected ${item.pickup}`));
+      right.append(node("strong", `Arrives ${DeliveredPage.readable(item.delivery)}`), node("p", `Collected ${DeliveredPage.readable(item.pickup)}`));
       card.append(left, middle, right, node("div", item.priceText, "amount"));
       return card;
     }));

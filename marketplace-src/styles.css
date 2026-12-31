@@ -102,5 +102,6 @@ footer { background: var(--green); color: #fff; padding: 26px 0 22px; }
 .parts li > div { flex: 1 1 260px; }
 #plans > .again { margin: 18px 0 0; }
 .parts .done { color: var(--green); font-size: 18px; font-weight: 800; }
+.parts .busy { color: var(--mute); font-weight: 700; }
 .parts .go { font-size: 16px; min-height: 48px; }
 body > dialog#sign-in h2, body > dialog#details h2 { font: 800 24px/1.2 Overpass, "Segoe UI", sans-serif; }
