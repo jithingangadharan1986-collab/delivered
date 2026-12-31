@@ -84,20 +84,21 @@ The websites share one Neon Postgres database, with a separate table for each co
 | --- | --- |
 | `southline_bookings`, `quickaxle_bookings` | That company's staff only |
 | `delivered_bookings`, `shippers` | Each shipper sees only their own |
-| `partner_staff` | Each person sees only their own row |
+| `partner_staff`, `staff_requests` | Each person sees only their own row, and the company's owner sees its whole list |
 
-`database/schema.sql` creates the tables and the rules that enforce this. `database/database.json`
+`database/schema.sql` and then `database/staff-access.sql` create the tables and the rules that enforce this. `database/database.json`
 holds the database's web addresses, which are not secret. Neon's sign-in service keeps the passwords.
 Each website passes `/account-api/` on to it, so the sign-in cookie belongs to that website.
 
 - **Shippers** can continue as a guest, or create an account to see their bookings on any device.
-- **Staff** create an account on their company's booking desk. The owner then runs this in Neon's SQL Editor:
-  `select private.add_staff('person@example.com', 'southline');`
+- **Staff** create an account on their company's booking desk. The company's owner then approves them there, under Staff access.
+- **Owners** are set in Neon's SQL Editor, after they create an account on the desk:
+  `select private.set_owner('person@example.com', 'southline');`
 - **Free space** stays the same after a booking, so the demo can be repeated. Staff can change that on the desk.
 - **If the database does not answer**, the websites still work and keep bookings in the browser.
 
 On this computer, bookings stay in the browser. To use this in your own copy, create a Neon project with
-its sign-in service and Data API on, without default grants. Run `database/schema.sql`, put your own
+its sign-in service and Data API on, without default grants. Run `database/schema.sql`, then `database/staff-access.sql`. Put your own
 addresses in `database/database.json`, and add your websites to the sign-in service's trusted domains.
 
 ## Change something

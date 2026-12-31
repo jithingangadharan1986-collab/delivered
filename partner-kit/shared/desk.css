@@ -1,7 +1,12 @@
-/* The booking desk's sign-in and settings. */
+/* The booking desk's sign-in, settings and staff list. */
 .staff-form { display: grid; gap: 16px; max-width: 420px; }
 .staff-form p { margin: 0; }
 .desk .actions { align-items: center; margin-top: 16px; }
 .staff-form .actions { margin-top: 0; }
 .tick { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; margin-top: 16px; }
 .tick input { width: 22px; min-height: 22px; flex: none; accent-color: var(--brand); }
+#access h3 { font-size: 18px; margin: 20px 0 4px; }
+#access ul { list-style: none; margin: 0 0 16px; padding: 0; max-width: 640px; }
+#access li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; min-height: 60px; padding: 8px 0; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
+#access li div { display: flex; gap: 12px; }
+#access .quiet { max-width: 640px; }

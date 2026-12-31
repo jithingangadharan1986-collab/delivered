@@ -17,7 +17,17 @@
     <p id="empty" hidden>No bookings yet. When someone books on this website or through another website's agent, it shows here.</p>
     <div id="bookings"></div>
     <label id="count" class="tick" hidden><input type="checkbox"> <span>Take bookings off the free space we offer</span></label>
-    <div class="actions"><button type="button" class="plain" id="clear" hidden>Clear demo bookings</button><button type="button" class="plain" id="leave" hidden>Sign out</button></div>
+    <div class="actions"><button type="button" class="primary" id="ask" hidden>Ask for access</button><button type="button" class="plain" id="clear" hidden>Clear demo bookings</button><button type="button" class="plain" id="leave" hidden>Sign out</button></div>
+  </section>
+  <section id="access" hidden>
+    <h2>Staff access</h2>
+    <h3>Waiting for you</h3>
+    <p class="quiet" id="none-waiting">Nobody is waiting. People who create a staff account on this page show here.</p>
+    <ul id="waiting"></ul>
+    <h3>Can see bookings</h3>
+    <ul id="approved"></ul>
+    <p class="quiet">Staff see every customer's name, phone number and address. We don't check that an email address is real, so approve only people you expect.</p>
+    <p class="error" id="access-error" role="alert" hidden></p>
   </section>
   <section id="staff" hidden>
     <h2 id="staff-title">Staff sign-in</h2>

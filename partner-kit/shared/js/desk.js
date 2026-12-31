@@ -24,6 +24,7 @@ class Desk {
       Desk.refresh();
     });
     $("#clear").addEventListener("click", () => Desk.clear());
+    $("#ask").addEventListener("click", () => Desk.ask());
     $("#count input").addEventListener("change", (event) => Desk.countSpace(event.target));
     window.addEventListener("storage", () => Desk.refresh());
     window.addEventListener("focus", () => Desk.refresh());
@@ -35,6 +36,8 @@ class Desk {
     const { session } = Database;
     let note = "Bookings made in this browser.";
     let list = Desk.carrier.bookings();
+    let canAsk = false;
+    let people = null;
     Desk.staff = false;
     if (session) {
       try {
@@ -44,8 +47,13 @@ class Desk {
           Desk.staff = true;
           $("#count input").checked = company.counts_space;
           note = `Every booking, from any browser. Signed in as ${session.email}.`;
+          people = await Desk.call("staff_list");
         } else {
-          note = `${session.email} isn't on our staff list yet, so this shows only bookings made in this browser. Ask the owner to add you.`;
+          const waiting = (await Database.rows("staff_requests", `select=partner_id&partner_id=eq.${Database.company}`)).length > 0;
+          canAsk = !waiting;
+          note = waiting
+            ? `Your request is with the owner. Until they approve ${session.email}, this shows only bookings made in this browser.`
+            : `${session.email} isn't on our staff list, so this shows only bookings made in this browser.`;
         }
       } catch (error) {
         note = `${error.message} Until then, this shows bookings made in this browser.`;
@@ -55,6 +63,8 @@ class Desk {
     $("#staff").hidden = !Database.ready || Boolean(Database.session);
     $("#leave").hidden = !Database.session;
     $("#count").hidden = !Desk.staff;
+    $("#ask").hidden = !canAsk;
+    Desk.showPeople(people ?? []);
     Desk.show(list);
   }
 
@@ -111,6 +121,65 @@ class Desk {
     Desk.refresh();
   }
 
+  // --- Who may see the bookings -------------------------------------------------------------
+  /** Run one of the database's own functions for this company. */
+  static async call(name, values = {}) {
+    return Database.table(`rpc/${name}`, { method: "POST", body: { company: Database.company, ...values } });
+  }
+  /** Ask the owner for access. Asking twice changes nothing. */
+  static async ask() {
+    try {
+      await Database.add("staff_requests", { partner_id: Database.company }, { repeat: true });
+      await Desk.refresh();
+    } catch (error) {
+      $("#which").textContent = error.message;
+    }
+  }
+  /** The staff list. The database sends it only to the owner, so everyone else sees nothing here. */
+  static showPeople(people) {
+    const row = (someone, ...parts) => {
+      const line = document.createElement("li");
+      const email = document.createElement("span");
+      email.textContent = someone.email;
+      const side = document.createElement("div");
+      side.append(...parts);
+      line.append(email, side);
+      return line;
+    };
+    const button = (text, style, someone, name, question) => {
+      const node = document.createElement("button");
+      node.type = "button";
+      node.className = style;
+      node.textContent = text;
+      node.setAttribute("aria-label", `${text} ${someone.email}`);
+      node.addEventListener("click", () => Desk.decide(node, someone, name, question));
+      return node;
+    };
+    const waiting = people.filter(({ standing }) => standing === "waiting");
+    $("#access").hidden = people.length === 0;
+    $("#none-waiting").hidden = waiting.length > 0;
+    $("#waiting").replaceChildren(...waiting.map((someone) => row(someone,
+      button("Approve", "primary", someone, "approve_staff"),
+      button("Decline", "plain", someone, "remove_staff"))));
+    $("#approved").replaceChildren(...people.filter(({ standing }) => standing !== "waiting").map((someone) => row(someone,
+      someone.standing === "owner" ? "Owner" : button("Remove", "plain", someone, "remove_staff", `Remove ${someone.email}? They will no longer see these bookings.`))));
+  }
+  static async decide(node, someone, name, question) {
+    if (question && !window.confirm(question)) {
+      return;
+    }
+    let problem = "";
+    node.disabled = true;
+    try {
+      await Desk.call(name, { someone: someone.person });
+    } catch (error) {
+      problem = error.message;
+    }
+    await Desk.refresh();
+    $("#access-error").textContent = problem;
+    $("#access-error").hidden = !problem;
+  }
+
   static async countSpace(box) {
     box.disabled = true;
     try {
@@ -126,7 +195,7 @@ class Desk {
   static mode(creating) {
     Desk.creating = creating;
     $("#staff-title").textContent = creating ? "Create a staff account" : "Staff sign-in";
-    $("#staff-lead").textContent = creating ? "The owner then adds you to the staff list. This demo can't email you a new password, so keep yours safe." : "Staff see every booking, from any browser.";
+    $("#staff-lead").textContent = creating ? "The owner then approves you. This demo can't email you a new password, so keep yours safe." : "Staff see every booking, from any browser.";
     $("#staff-form button[type=submit]").textContent = creating ? "Create account" : "Sign in";
     $("#staff-switch").textContent = creating ? "I have an account" : "Create a staff account";
     $("#staff-form").elements.password.autocomplete = creating ? "new-password" : "current-password";
@@ -141,7 +210,12 @@ class Desk {
     if (!problem) {
       button.disabled = true;
       try {
-        await (Desk.creating ? Database.createAccount(email.split("@")[0], email, password) : Database.signIn(email, password));
+        if (Desk.creating) {
+          await Database.createAccount(email.split("@")[0], email, password);
+          await Desk.ask();
+        } else {
+          await Database.signIn(email, password);
+        }
         form.reset();
         Desk.mode(false);
         await Desk.refresh();
