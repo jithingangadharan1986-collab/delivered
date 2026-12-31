@@ -7,15 +7,39 @@ A shipper says what they need moved. Delivered's agent asks independent transpor
 companies' own agents, each on its own website, then works out plans: one truck, a split
 load or a later date. It books only when the shipper approves.
 
+## Try it live
+
+| Website | Address |
+| --- | --- |
+| **Delivered, the marketplace. Start here** | https://delivered-jithin.netlify.app |
+| Southline Surface, shared trucks | https://southline-jithin.netlify.app |
+| Quickaxle Express, direct vans | https://quickaxle-jithin.netlify.app |
+
+You need no account, payment or AI key. The transport companies are invented. Bookings
+are simulated and no truck is sent, so use made-up contact details.
+
+### How to test
+
+1. Open [Delivered](https://delivered-jithin.netlify.app). An example shipment is already
+   filled in. Select **Plan my shipment**, enter any name and continue as a guest.
+2. Watch the agent ask Southline's and Quickaxle's agents for prices, then compare the plans.
+3. Select **Choose plan** on the one you like. Enter a made-up name, two addresses and any
+   10-digit mobile number starting with 6 to 9, then select **Share and start booking**.
+4. Select **Open** beside the transport company. Its own window opens: check the details and
+   select **Confirm booking**. If the plan has a second company, book that part too.
+5. In the same browser, open that company's booking desk to see your booking arrive:
+   [Southline's desk](https://southline-jithin.netlify.app/desk) or
+   [Quickaxle's desk](https://quickaxle-jithin.netlify.app/desk).
+6. Back on Delivered, ask to move 200 kg of firecrackers from Chennai to Pune. It refuses,
+   and says why.
+
+## Run it on your computer
+
 | Website | Folder | Address when run here |
 | --- | --- | --- |
 | Delivered, the marketplace | `marketplace-src/` | http://127.0.0.1:8080 |
 | Southline Surface, shared trucks | `partner-kit/partners/southline/` | http://localhost:8081 |
 | Quickaxle Express, direct vans | `partner-kit/partners/quickaxle/` | http://localhost:8083 |
-
-The transport companies are invented. Bookings are simulated and no truck is sent.
-
-## Run it on your computer
 
 You need Node.js 22 or newer. In this folder:
 
