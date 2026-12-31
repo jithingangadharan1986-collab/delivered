@@ -100,7 +100,7 @@ class DeliveredPage {
 
   example() {
     const [ready, by] = DeliveredPage.exampleDays();
-    return `I need to move 1,500 kg of auto parts from Bengaluru to Chennai. They're ready on ${DeliveredPage.longDay(ready)} and must arrive by ${DeliveredPage.longDay(by)}.`;
+    return `I need to move 1,500 kg of auto parts from Bengaluru to Chennai. They're ready on ${DeliveredPage.longDay(ready)} and must arrive by ${DeliveredPage.longDay(by)}. The boxes can be stacked and nothing is fragile. Please collect from our door. Someone in Chennai can receive it until 9 pm.`;
   }
 
   fillLists() {
@@ -460,7 +460,9 @@ class DeliveredPage {
   async showSpace() {
     const body = $("#space tbody");
     const rows = [];
-    for (const { partner, days } of await PartnerSpace.read(PARTNERS)) {
+    const answers = await PartnerSpace.read(PARTNERS);
+    this.partnerAsks = Object.fromEntries(answers.filter(({ asks }) => asks.length).map(({ partner, asks }) => [partner.name, asks]));
+    for (const { partner, days } of answers) {
       if (!days) {
         const row = node("tr");
         const cell = node("td", `${partner.name}'s website isn't answering.`);
@@ -498,6 +500,7 @@ class DeliveredPage {
       cities: CITIES, weCarry: CARRY,
       weCannotCarry: Object.fromEntries(REFUSE.map((item) => [item.name, item.why])),
       partners: PARTNERS.map((partner) => partner.name),
+      partnersAlwaysAsk: this.partnerAsks ?? {},
     };
   }
 }

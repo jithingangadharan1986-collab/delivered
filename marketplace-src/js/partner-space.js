@@ -1,5 +1,5 @@
-// Reads each partner's next pickup days from the partner's own website, through the same
-// bridge its agent uses. No AI model is involved, and nothing about the shipper is sent.
+// Reads each partner's next pickup days, and the questions it asks every shipper, from the
+// partner's own website, through the same bridge its agent uses. No AI model is involved, and nothing about the shipper is sent.
 import { ActionBridgeClient } from "../runtime/action-transport.js";
 
 export class PartnerSpace {
@@ -9,9 +9,13 @@ export class PartnerSpace {
       try {
         await client.connect();
         const info = await client.request("execute", { name: "get_service_info", args: {}, requestId: crypto.randomUUID(), slyData: {} });
-        return { partner, days: Array.isArray(info?.nextPickups) ? info.nextPickups : null };
+        return {
+          partner,
+          days: Array.isArray(info?.nextPickups) ? info.nextPickups : null,
+          asks: (Array.isArray(info?.asksEveryShipper) ? info.asksEveryShipper : []).map((ask) => String(ask?.question ?? "").slice(0, 200)).filter(Boolean).slice(0, 5),
+        };
       } catch {
-        return { partner, days: null };
+        return { partner, days: null, asks: [] };
       } finally {
         client.dispose();
       }
