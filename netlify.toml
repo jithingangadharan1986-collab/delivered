@@ -2,3 +2,6 @@
 # Each site's build command and publish directory are set in Netlify: see README.md.
 [build]
   ignore = "node skip-unchanged.mjs"
+
+[functions]
+  directory = "dist/functions"

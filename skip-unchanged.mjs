@@ -19,7 +19,12 @@ try {
       execFileSync("mkdir", [at]);
       execFileSync("tar", ["-x", "-C", at], { input: execFileSync("git", ["archive", commit], { maxBuffer: 1e9 }) });
       execFileSync(process.execPath, ["build-all.mjs", "--live"], { cwd: at, stdio: "pipe" });
-      return join(at, "dist", folder);
+      // Compare the helper too: only the marketplace's build holds it.
+      const parts = join(at, "compare");
+      execFileSync("mkdir", ["-p", parts, join(at, "dist/functions")]);
+      execFileSync("cp", ["-r", join(at, "dist", folder), join(parts, "site")]);
+      execFileSync("cp", ["-r", join(at, "dist/functions"), join(parts, "functions")]);
+      return parts;
     });
     execFileSync("diff", ["-rq", ...built], { stdio: "inherit" });
     skip = true;

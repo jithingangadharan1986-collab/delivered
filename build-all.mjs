@@ -36,8 +36,10 @@ const partners = Object.entries(sites).filter(([folder]) => folder !== "marketpl
   return { folder, name: own.name, url, origin: new URL(url).origin, agent: `${url}${own.network}` };
 });
 const callers = new URL(sites.marketplace).origin;
+// On the web, helper/ai.mjs pays for visitors' AI use. On this computer, add your own key.
+const helper = live ? new URL("api/ai/v1", sites.marketplace).href : process.env.DELIVERED_HELPER || "";
 for (const partner of partners) {
-  run([join(root, "partner-kit/build.mjs"), partner.folder, "--toolkit", skill, "--out", join(root, "dist", partner.folder), "--callers", callers]);
+  run([join(root, "partner-kit/build.mjs"), partner.folder, "--toolkit", skill, "--out", join(root, "dist", partner.folder), "--callers", callers, ...(helper ? ["--helper", helper] : [])]);
 }
 
 // The marketplace
@@ -68,6 +70,7 @@ const samples = [
 const assistant = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\s*/, "")
   .replace("Ask <Site name>", "Plan it with our agent")
   .replace(/<p>TODO:[^<]*<\/p>/, "<p>Our agent asks only the partners you allow, and you confirm every booking yourself.</p>")
+  .replace("go to the LLM provider you choose in the settings below.", helper ? "go to Claude, an AI model, through our server. With your own key, they go to the provider you choose below." : "$&")
   .replace('<div data-ns-slot="settings"></div>', '<div id="plans" role="region" aria-label="Your plans" hidden></div>\n    <div data-ns-slot="settings"></div>');
 writeFileSync(join(out, "index.html"), read(join(from, "index.html")).replace("{{ASSISTANT}}", () => assistant));
 const theme = read(join(root, "partner-kit/shared/assistant.css"))
@@ -86,6 +89,9 @@ const manifest = JSON.parse(read(join(skill, "templates/agent-manifest.json")).r
   .replaceAll("<network_name>", "delivered").replaceAll("<front_agent_name>", "delivered_planner").replaceAll("<protocol_name>", "nsdeploy"));
 Object.assign(manifest.networks[0], { description: "Plan a shipment with independent transport companies, and book it when you approve.", sample_queries: samples, tags: ["logistics", "marketplace"] });
 manifest.theme.primary = "#0B5D3F";
+if (helper) {
+  Object.assign(manifest.llm_router, { base_url: helper, publisher_funded: true });
+}
 manifest.allowed_peers = [...new Set(partners.map((partner) => partner.origin))];
 manifest.peer_policy.note = "Calls the transport partners in allowed_peers after the visitor agrees.";
 manifest.actions.agentTools = ["get_shipping_rules", "make_plans", "use_contact_details", "save_booking"];
@@ -94,4 +100,17 @@ writeFileSync(join(out, "links.json"), JSON.stringify({ version: 1, networks: { 
 const open = ["agent-manifest.json", "delivered.network.json", "links.json", "agent-mcp.json", ".well-known/nsdeploy.json", ".well-known/nsdeploy-agent.json"];
 writeFileSync(join(out, "_headers"), `${open.map((file) => `/${file}\n  Access-Control-Allow-Origin: *`).join("\n")}\n/runtime/sandbox-worker.js\n  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'\n`);
 run([join(skill, "scripts/build_network.mjs"), join(out, "delivered.hocon"), "--manifest", join(out, "agent-manifest.json")]);
+
+// The helper goes only to the marketplace's site. The other two get an empty folder.
+const functions = join(root, "dist/functions");
+rmSync(functions, { recursive: true, force: true });
+mkdirSync(functions, { recursive: true });
+const here = process.env.NETLIFY ? process.env.URL : sites.marketplace;
+if (helper && here && new URL(here).origin === callers) {
+  const agents = ["You are the shipment planner for Delivered", "You check cargo for Delivered.",
+    ...partners.map(({ folder }) => JSON.parse(read(join(root, "partner-kit/partners", folder, "partner.json"))).opening)];
+  writeFileSync(join(functions, "ai.mjs"), read(join(root, "helper/ai.mjs"))
+    .replace("const SITES = [];", () => `const SITES = ${JSON.stringify(Object.values(sites).map((address) => new URL(address).origin))};`)
+    .replace("const AGENTS = [];", () => `const AGENTS = ${JSON.stringify(agents)};`));
+}
 console.log(`\nBuilt the three websites in dist/ for ${live ? "the web" : "this computer"}.`);

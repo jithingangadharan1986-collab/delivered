@@ -5,7 +5,7 @@
         "description": "Plan a shipment with independent transport companies, split it or move the date if needed, and book it when you approve.",
         "sample_queries": {{SAMPLES}}
     },
-    "llm_config": { "model_name": "alibaba/qwen3.8-flash" },
+    "llm_config": { "model_name": "claude-sonnet-5-6" },
     "max_steps": 14,
     "cruse": { "version": 1 },
     "commondefs": {

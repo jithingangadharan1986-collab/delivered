@@ -24,6 +24,7 @@ You need Node.js 22 or newer. In this folder:
 Open http://127.0.0.1:8080. Use that address, not `localhost:8080`: the partners accept
 bookings only from the exact address they know. Add an AI key in "AI model settings". One
 key on Delivered covers the partners' agents too. A Claude key uses Sonnet 5.6.
+On the live websites visitors need no key: see "Paying for visitors' AI use" below.
 
 ## How the agents work together
 
@@ -55,6 +56,25 @@ puts them where the sites look for each other.
 Leave the base and package directories empty. To change an address, edit `sites.live.json`:
 all three sites then build again. Never commit an API key.
 
+## Paying for visitors' AI use
+
+`helper/ai.mjs` is a small function on the marketplace's Netlify site. The three websites
+send their agents' requests to it. It adds the site's Claude key, which never reaches a
+browser, and streams the reply back. A visitor who adds their own key uses that instead.
+
+Set these on the marketplace's Netlify site, under Environment variables, then deploy again:
+
+| Name | What it does |
+| --- | --- |
+| `DELIVERED_CLAUDE_KEY` | The Claude key. Mark it as containing a secret. |
+| `DAILY_LIMIT_USD` | The most to spend in a day on everyone: 3 if not set, 0 to switch it off |
+| `VISITOR_LIMIT_USD` | The most to spend in a day on one visitor: 1 if not set |
+
+Set a spending limit in the Claude Console too. The helper answers only these three
+websites, runs only their own agents, and always uses Claude Sonnet 5.6. To count a
+visitor's use it keeps a scrambled code of their network address, which changes daily. It
+does not store messages. If Claude's prices change, correct `PRICE` in the file.
+
 ## Change something
 
 | To change | Edit |
@@ -62,6 +82,7 @@ all three sites then build again. Never commit an API key.
 | The marketplace page, planner and agents | `marketplace-src/` |
 | A partner's prices, rules, look or wording | `partner-kit/partners/<name>/` |
 | What all partners share | `partner-kit/shared/` |
+| The helper that pays for AI use | `helper/ai.mjs` |
 
 `node start.mjs` builds before it runs, so restart it to see a change. To add a transport
 company, copy a folder in `partner-kit/partners/`, change it, and add its address to both

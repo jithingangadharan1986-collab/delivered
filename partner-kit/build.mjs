@@ -1,7 +1,9 @@
 // Builds one transport partner's website from its folder in partners/ and the shared files.
 // build-all.mjs runs this for every partner. By hand:
 //   node partner-kit/build.mjs southline --callers https://my-marketplace.example
-// --callers lists the websites that may start a booking. --out and --toolkit are optional.
+// --callers lists the websites that may start a booking. --helper is the address of the
+// helper that pays for visitors' AI use: without it, each visitor adds a key.
+// --out and --toolkit are optional.
 import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
@@ -17,6 +19,7 @@ if (!partner || !existsSync(join(own, "partner.json"))) {
 }
 const skill = resolve(option("--toolkit", join(kit, "../toolkit")));
 const callers = option("--callers", "http://127.0.0.1:8080").split(",");
+const helper = option("--helper", "");
 const p = JSON.parse(readFileSync(join(own, "partner.json"), "utf8"));
 const out = resolve(option("--out", join(kit, "../dist", partner)));
 const shared = join(kit, "shared");
@@ -50,7 +53,8 @@ const values = {
   SAMPLES: JSON.stringify(p.samples), GREETING: p.greeting,
 };
 const assistant = read(join(skill, "templates/assistant-section.html")).replace(/<!--[\s\S]*?-->\s*/, "")
-  .replace("Ask <Site name>", `Ask ${p.name}'s agent`).replace(/<p>TODO:[^<]*<\/p>/, `<p>${p.greeting}</p>`);
+  .replace("Ask <Site name>", `Ask ${p.name}'s agent`).replace(/<p>TODO:[^<]*<\/p>/, `<p>${p.greeting}</p>`)
+  .replace("go to the LLM provider you choose in the settings below.", helper ? "go to Claude, an AI model, through Delivered's server. With your own key, they go to the provider you choose below." : "$&");
 writeFileSync(join(out, "index.html"), fill(read(join(own, "index.html")), { ASSISTANT: assistant, BOOK_FORM: read(join(shared, "book-form.html")) }));
 writeFileSync(join(out, "desk.html"), fill(read(join(shared, "desk.html")), values));
 writeFileSync(join(out, "site.js"), fill(read(join(shared, "site.js")), values));
@@ -66,6 +70,9 @@ const manifest = JSON.parse(read(join(skill, "templates/agent-manifest.json"))
   .replaceAll("<front_agent_name>", p.agent).replaceAll("<protocol_name>", "nsdeploy"));
 Object.assign(manifest.networks[0], { description: p.description, sample_queries: p.samples, tags: ["transport", "delivered-partner"] });
 manifest.theme.primary = p.primary;
+if (helper) {
+  Object.assign(manifest.llm_router, { base_url: helper, publisher_funded: true });
+}
 manifest.actions.agentTools = ["get_service_info", "quote_load", "find_options", "place_booking", "book_load"];
 writeFileSync(join(out, "agent-manifest.json"), JSON.stringify(manifest, null, 2));
 writeFileSync(join(out, "links.json"), JSON.stringify({ version: 1, networks: { [p.network]: {} } }, null, 2));
