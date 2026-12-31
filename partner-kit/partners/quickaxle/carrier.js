@@ -3,6 +3,7 @@ import { CarrierBase } from "./carrier-base.js";
 
 export class Carrier extends CarrierBase {
   static MAX_KM = 600;
+  static COLLECTION = "Our van collects from your door and delivers to the door. Both are included in the price.";
 
   get profile() {
     return {
@@ -13,7 +14,7 @@ export class Carrier extends CarrierBase {
       maxKg: 800,
       runsOn: [0, 1, 2, 3, 4, 5, 6],
       freeByWeekday: [400, 800, 800, 800, 800, 800, 800],
-      pricing: "Fixed. One van for the route, by weight and distance. Fragile loads cost 10% more for extra padding and a second handler.",
+      pricing: "Fixed. One van for the route, by weight and distance. Door collection and delivery are included. Fragile loads cost 10% more for extra padding and a second handler.",
       asks: [
         { field: "fragile", question: "Can anything in the load break?" },
         { field: "receiverUntil9pm", question: "Will someone be there to receive it until 9 pm?" },
@@ -38,13 +39,19 @@ export class Carrier extends CarrierBase {
       : "";
   }
 
+  /** Tell planners how the load is collected, so they need not ask. */
+  options(load) {
+    const answer = super.options(load);
+    return answer.ok ? { ...answer, collection: Carrier.COLLECTION } : answer;
+  }
+
   transit(load) {
     return load.receiverUntil9pm ? { days: 1, by: "by 9 pm" } : { days: 2, by: "by 10 am, because nobody can receive it the evening before" };
   }
 
   price(load, km) {
     const kg = Math.max(load.weightKg, (Number(load.volumeM3) || 0) * 200);
-    const breakdown = ["Direct van, no other stops"];
+    const breakdown = ["Direct van, no other stops", "Collected from your door, included"];
     if (kg > load.weightKg) {
       breakdown.push(`Bulky load, charged as ${Math.round(kg)} kg`);
     }
