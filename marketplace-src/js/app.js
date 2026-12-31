@@ -227,12 +227,54 @@ class DeliveredPage {
       this.stop(where, "No partner is ticked", "Open Choose who we ask, below, and tick at least one.");
       return;
     }
+    if (this.agentIsWorking()) {
+      this.stop(where, "Our agent is still working on your last request", "Wait for its answer in the chat, then plan this shipment.");
+      return;
+    }
+    $(where).hidden = true;
     if (!this.account && !(await this.signIn())) {
       return;
     }
     this.choice.allowTicked();
     this.clearPlans();
+    this.newChat();
     this.say(text);
+  }
+  agentIsWorking() {
+    return Boolean($('.ns-inputbar[data-turn-active="true"]'));
+  }
+  /** Every shipment gets its own chat. This also clears what the agent remembers. */
+  newChat() {
+    $("#ns-newchat")?.click();
+  }
+  /** Everything is booked: once the agent has finished, clear its chat for the next shipment. */
+  finishShipment() {
+    const order = this.order;
+    const bar = $(".ns-inputbar");
+    const tidy = () => {
+      if (this.order === order && this.agentIsWorking()) {
+        return;
+      }
+      watcher.disconnect();
+      if (this.order !== order) {
+        return; // The shipper has already moved on to another shipment.
+      }
+      this.newChat();
+      $("#load").value = "";
+      $("#plans").scrollIntoView({ block: "center" });
+    };
+    const watcher = new MutationObserver(() => setTimeout(tidy));
+    if (bar) {
+      watcher.observe(bar, { attributes: true, attributeFilter: ["data-turn-active"] });
+    }
+    tidy();
+  }
+  planAnother() {
+    this.clearPlans();
+    this.mode("type");
+    $("#load").value = "";
+    $("#load").focus({ preventScroll: true });
+    window.scrollTo(0, 0);
   }
   say(text) {
     const input = $("#ns-input");
@@ -366,7 +408,7 @@ class DeliveredPage {
     this.bookPart(0);
   }
   bookPart(i) {
-    if (document.querySelector('.ns-inputbar[data-turn-active="true"]')) {
+    if (this.agentIsWorking()) {
       $("#order-note").textContent = "The agent is still working. Try again when it has finished.";
       return;
     }
@@ -417,6 +459,12 @@ class DeliveredPage {
     note.id = "order-note";
     note.setAttribute("role", "status");
     $("#plans").replaceChildren(node("h2", left === 0 ? `Plan ${plan.id} is booked` : `Booking plan ${plan.id}`), note, list);
+    if (left === 0) {
+      const again = node("button", "Plan another shipment", "go again");
+      again.type = "button";
+      again.addEventListener("click", () => this.planAnother());
+      $("#plans").append(again);
+    }
   }
 
   // --- Bookings -------------------------------------------------------------------------
@@ -434,6 +482,9 @@ class DeliveredPage {
     if (i >= 0) {
       this.order.booked[i] = booking.bookingNumber;
       this.showOrder();
+      if (this.order.booked.every(Boolean)) {
+        this.finishShipment();
+      }
     }
     return { ok: true, note: "Shown on the shipper's Bookings page." };
   }
