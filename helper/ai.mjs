@@ -4,8 +4,10 @@
 //
 // Settings in Netlify, on the marketplace's site only:
 //   DELIVERED_CLAUDE_KEY   the Claude key, marked secret
-//   DAILY_LIMIT_USD        most to spend in a day on everyone, 3 if not set
-//   VISITOR_LIMIT_USD      most to spend in a day on one visitor, 1 if not set
+//   DAILY_LIMIT_USD        optional: most to spend in a day on everyone
+//   VISITOR_LIMIT_USD      optional: most to spend in a day on one visitor
+// With neither limit set, nothing is counted, and the spending limit in the Claude Console
+// is what caps the cost.
 import { createHash } from "node:crypto";
 import { getStore } from "@netlify/blobs";
 
@@ -24,9 +26,10 @@ export const config = {
   rateLimit: { windowLimit: 60, windowSize: 60, aggregateBy: ["ip", "domain"] },
 };
 
-const dollars = (name, fallback) => {
+/** A limit from the settings, in millionths of a dollar, or Infinity when it is not set. */
+const limit = (name) => {
   const value = Number.parseFloat(process.env[name] ?? "");
-  return (Number.isFinite(value) && value >= 0 ? value : fallback) * 1e6;
+  return Number.isFinite(value) && value >= 0 ? value * 1e6 : Infinity;
 };
 
 /** The day's spending, in millionths of a dollar, kept in one small record. */
@@ -111,16 +114,20 @@ export default async function ai(request, context) {
     body.tool_choice = "auto";
   }
 
-  // Set aside the most this request could cost, then correct it once the real use is known.
+  // When a limit is set, set aside the most this request could cost, then correct it once
+  // the real use is known.
   // The visitor's address is kept only as a scrambled code that changes daily.
   const today = new Date().toISOString().slice(0, 10);
   const visitor = createHash("sha256").update(`${key}|${today}|${context.ip}`).digest("hex").slice(0, 16);
   const held = Math.ceil((text.length / 3) * PRICE.input + MAX_REPLY_TOKENS * PRICE.output);
-  let ledger;
-  let over;
+  const limits = { day: limit("DAILY_LIMIT_USD"), visitor: limit("VISITOR_LIMIT_USD") };
+  let ledger = null;
+  let over = "";
   try {
-    ledger = new Ledger(visitor);
-    over = await ledger.add(held, { day: dollars("DAILY_LIMIT_USD", 3), visitor: dollars("VISITOR_LIMIT_USD", 1) });
+    if (Number.isFinite(limits.day) || Number.isFinite(limits.visitor)) {
+      ledger = new Ledger(visitor);
+      over = await ledger.add(held, limits);
+    }
   } catch (error) {
     console.error("Spending record failed", error);
     return refuse(503, "Delivered couldn't check today's free allowance. Try again in a minute.");
@@ -129,6 +136,9 @@ export default async function ai(request, context) {
     return refuse(429, `${over === "day" ? "Today's free allowance on this site is used up. It starts again tomorrow." : "You've used today's free allowance. It starts again tomorrow."} ${OWN_KEY}`);
   }
   const settle = async (usage) => {
+    if (!ledger) {
+      return;
+    }
     try {
       await ledger.add(usage.prompt_tokens * PRICE.input + usage.completion_tokens * PRICE.output - held);
     } catch (error) {

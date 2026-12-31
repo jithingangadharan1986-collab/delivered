@@ -67,12 +67,13 @@ Set these on the marketplace's Netlify site, under Environment variables, then d
 | Name | What it does |
 | --- | --- |
 | `DELIVERED_CLAUDE_KEY` | The Claude key. Mark it as containing a secret. |
-| `DAILY_LIMIT_USD` | The most to spend in a day on everyone: 3 if not set, 0 to switch it off |
-| `VISITOR_LIMIT_USD` | The most to spend in a day on one visitor: 1 if not set |
+| `DAILY_LIMIT_USD` | Optional. The most to spend in a day on everyone |
+| `VISITOR_LIMIT_USD` | Optional. The most to spend in a day on one visitor |
 
-Set a spending limit in the Claude Console too. The helper answers only these three
-websites, runs only their own agents, and always uses Claude Sonnet 5.6. To count a
-visitor's use it keeps a scrambled code of their network address, which changes daily. It
+Always set a spending limit in the Claude Console: with neither optional limit set, it is the
+only cap on cost. The helper answers only these three
+websites, runs only their own agents, and always uses Claude Sonnet 5.6. When a limit is set, it counts
+each visitor's use with a scrambled code of their network address, which changes daily. It
 does not store messages. If Claude's prices change, correct `PRICE` in the file.
 
 ## Change something
