@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Southline Surface, part loads by road</title>
+<meta name="description" content="Southline Surface carries part loads on shared trucks between eight cities.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="index.html">Southline Surface</a>
+  <nav aria-label="Main"><a href="#quote">Get a price</a><a href="#assistant">Ask our agent</a><a href="desk.html">Booking desk</a></nav>
+</header>
+<main>
+  <section class="hero">
+    <div>
+      <h1>There's room on a truck already going your way.</h1>
+      <p>We carry part loads from 50 to 5,000 kg between eight cities, Monday to Saturday. You pay for the space you use.</p>
+      <a class="primary" href="#quote">Get a price</a>
+    </div>
+    <table id="schedule" class="board">
+      <caption>Space on our next trucks</caption>
+      <thead><tr><th scope="col">Leaves</th><th scope="col">Free</th></tr></thead>
+      <tbody></tbody>
+    </table>
+  </section>
+
+  <section id="quote" class="quote">
+    <h2>Get a price</h2>
+    <div class="columns">
+      <form id="quote-form" class="fields">
+        <label>From<select name="from"></select></label>
+        <label>To<select name="to"></select></label>
+        <label>What are you sending?<input name="goods" value="Auto parts" maxlength="80" required></label>
+        <label>Kind of goods<select name="goodsClass"></select></label>
+        <label>Weight, kg<input name="weightKg" type="number" min="1" max="30000" value="500" required></label>
+        <label>Pickup day<input name="pickupDate" type="date" required></label>
+        <label>Can other goods go on top?<select name="stackable" data-type="boolean"><option value="yes">Yes</option><option value="no">No</option></select></label>
+        <label>Bring it to our depot?<select name="dropAtDepot" data-type="boolean"><option value="no">No, collect it</option><option value="yes">Yes, saves ₹400</option></select></label>
+        <button class="primary" type="submit">Show my price</button>
+      </form>
+      <div class="outcome">
+        <div id="quote-result" class="result" role="status" hidden></div>
+        {{BOOK_FORM}}
+        <div id="booked" class="booked" role="status" hidden></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="refuse">
+    <h2>What we can't take</h2>
+    <dl id="refusals"></dl>
+  </section>
+
+  {{ASSISTANT}}
+</main>
+<footer id="contact">Southline Surface is a demo company for a hackathon. Bookings are simulated and no truck is sent.</footer>
+</body>
+</html>

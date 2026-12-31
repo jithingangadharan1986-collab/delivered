@@ -1,0 +1,98 @@
+@font-face { font-family: Overpass; font-weight: 400; src: url(fonts/overpass-latin-400-normal.woff2); }
+@font-face { font-family: Overpass; font-weight: 700; src: url(fonts/overpass-latin-700-normal.woff2); }
+@font-face { font-family: Overpass; font-weight: 800; src: url(fonts/overpass-latin-800-normal.woff2); }
+@font-face { font-family: Overpass; font-weight: 900; src: url(fonts/overpass-latin-900-normal.woff2); }
+:root { --green: #0B5D3F; --yellow: #FFC72C; --ink: #17211C; --mute: #55625B; --line: #CBD4CF; --edge: #6B7A72; --ground: #F2F5F3; --bad: #A33A12; }
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--ground); color: var(--ink); font: 400 16px/1.5 Overpass, "Segoe UI", sans-serif; }
+button, input, select, textarea { font-family: inherit; }
+button { cursor: pointer; }
+:focus-visible { outline: 3px solid #1B6FD0; outline-offset: 3px; }
+.wide { max-width: 1240px; margin: 0 auto; padding: 0 32px; }
+h1, h2, h3 { margin: 0; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
+h2 { font-size: 28px; }
+main { padding-top: 32px !important; padding-bottom: 72px !important; }
+#view-ship > section { margin-top: 48px; }
+#view-ship > .sign { margin-top: 0; }
+.top { background: #fff; border-bottom: 1px solid var(--line); }
+.top .wide { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 32px; padding-top: 12px; padding-bottom: 12px; }
+.brand { font-size: 26px; font-weight: 900; letter-spacing: -.02em; color: var(--green); text-decoration: none; margin-right: auto; }
+nav { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+nav [data-view] { min-height: 44px; padding: 4px 16px 0; border: 0; border-bottom: 4px solid transparent; background: none; font-size: 16px; font-weight: 700; color: var(--ink); }
+nav [data-view][aria-current] { border-bottom-color: var(--yellow); }
+#who { padding: 3px 8px 0; color: var(--mute); }
+.outline { min-height: 44px; padding: 3px 18px 0; border: 1.5px solid var(--green); border-radius: 6px; background: #fff; color: var(--green); font-size: 16px; font-weight: 700; }
+.go { min-height: 52px; padding: 4px 28px 0; border: 0; border-radius: 6px; background: var(--yellow); color: var(--ink); font-size: 18px; font-weight: 800; }
+.go:hover { background: #FFD458; }
+.go:disabled { background: #D9DFDC; color: var(--mute); cursor: not-allowed; }
+.sign { background: var(--green); border-radius: 20px; padding: 8px; }
+.sign-inner { border: 3px solid #fff; border-radius: 13px; padding: 40px clamp(18px, 4vw, 56px) 44px; display: flex; flex-wrap: wrap; gap: 32px 64px; align-items: center; }
+.pitch { flex: 1 1 340px; min-width: 0; color: #fff; }
+.pitch h1 { font-size: clamp(44px, 5.6vw, 76px); line-height: .98; font-weight: 900; letter-spacing: -.03em; }
+.pitch p { margin: 24px 0 0; font-size: 19px; max-width: 26em; }
+.ask { flex: 1 1 440px; min-width: 0; background: #fff; border-radius: 10px; padding: 24px; }
+.ask h2 { font-size: 22px; }
+.tabs { display: flex; gap: 4px; padding: 4px; margin: 16px 0; background: #DCEBE3; border-radius: 9px; }
+.tabs button { flex: 1; min-height: 44px; padding: 3px 12px 0; border: 0; border-radius: 6px; background: transparent; color: var(--green); font-size: 16px; font-weight: 700; }
+.tabs [aria-pressed="true"] { background: var(--green); color: #fff; }
+.ask form, dialog form { display: grid; gap: 16px; }
+.ask [hidden] { display: none; }
+textarea { width: 100%; resize: vertical; padding: 14px 16px; border: 1.5px solid var(--edge); border-radius: 6px; font-size: 18px; line-height: 1.45; color: var(--ink); }
+.row { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; }
+.hint { flex: 1 1 180px; font-size: 15px; color: var(--mute); }
+.fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(170px, 40%)), 1fr)); gap: 14px 16px; }
+.full { grid-column: 1 / -1; }
+.fields label, dialog label { display: grid; gap: 6px; font-size: 15px; font-weight: 700; min-width: 0; }
+.fields input, .fields select, dialog input { width: 100%; min-height: 48px; padding: 3px 12px 0; border: 1.5px solid var(--edge); border-radius: 6px; background: #fff; color: var(--ink); font-size: 17px; }
+.stop { border: 1.5px solid var(--bad); border-radius: 6px; background: #FDF1EC; padding: 12px 16px 10px; }
+.stop strong { display: block; color: #8A2F0D; }
+.lead { margin: 6px 0 16px; color: var(--mute); }
+.scroll { overflow-x: auto; background: #fff; border: 1px solid var(--line); border-radius: 8px; }
+#space { width: 100%; min-width: 620px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+#space th, #space td { text-align: left; padding: 10px 20px; border-bottom: 1px solid #DDE4E0; }
+#space thead th { border-bottom: 2px solid var(--ink); padding: 14px 20px; }
+#space tr:last-child > * { border-bottom: 0; }
+#space .num { text-align: right; } #space td:last-child { text-align: right; }
+.lists { display: flex; flex-wrap: wrap; gap: 32px 48px; }
+.lists > div { flex: 1 1 320px; min-width: 0; } .lists > div:last-child { flex: 2 1 520px; }
+.lists h2 { margin-bottom: 14px; }
+#carry { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px 24px; font-size: 17px; font-weight: 700; }
+#refuse { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px 32px; }
+#refuse dt { font-size: 17px; font-weight: 700; } #refuse dd { margin: 0; color: var(--mute); }
+/* Plans, shaped like the kilometre stones on Indian highways. */
+#plans { margin: 28px 0; font-family: Overpass, "Segoe UI", sans-serif; }
+#plans h2 { margin-bottom: 4px; }
+.stones { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 24px; margin-top: 18px; }
+.stone { display: flex; flex-direction: column; background: #fff; border: 1.5px solid var(--ink); border-radius: 88px 88px 8px 8px; overflow: hidden; }
+.stone h3 { padding: 34px 24px 14px; background: var(--green); color: #fff; text-align: center; font-size: 21px; }
+.stone:first-child h3 { background: var(--yellow); color: var(--ink); }
+.stone .body { flex: 1; display: flex; flex-direction: column; gap: 4px; padding: 22px 22px 24px; text-align: center; }
+.stone .total { font-size: 50px; line-height: 1; font-weight: 900; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.stone .when { margin: 8px 0 0; font-size: 19px; font-weight: 700; }
+.stone .warn { margin: 0; color: var(--bad); font-weight: 700; }
+.stone ul { margin: 12px 0 18px; padding: 0; list-style: none; border-top: 1px solid var(--line); text-align: left; }
+.stone li { padding: 10px 0; border-bottom: 1px solid var(--line); }
+.stone li strong { display: flex; justify-content: space-between; gap: 12px; }
+.stone .go { margin-top: auto; font-size: 16px; }
+.stone:not(:first-child) .go { background: #fff; border: 1.5px solid var(--ink); }
+.plain-title { font-size: 36px; font-weight: 900; margin: 8px 0 20px; }
+.empty { background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 28px; font-size: 18px; }
+#bookings article { display: flex; flex-wrap: wrap; gap: 12px 40px; align-items: center; background: #fff; border: 1px solid var(--line); border-radius: 8px; padding: 22px 24px; margin-bottom: 14px; }
+#bookings h2 { font-size: 22px; } #bookings p { margin: 0; }
+#bookings article > div { flex: 1 1 200px; } #bookings .amount { flex: 0 0 auto; font-size: 26px; font-weight: 900; }
+footer { background: var(--green); color: #fff; padding: 26px 0 22px; }
+#sign-in, #details { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 12px; padding: 28px; }
+#sign-in::backdrop, #details::backdrop { background: rgb(23 33 28 / .55); }
+#sign-in p, #details p { margin: 0; color: var(--mute); }
+[hidden] { display: none !important; }
+@media (max-width: 640px) { .wide { padding-left: 16px; padding-right: 16px; } .assistant-panels { grid-template-columns: minmax(0, 1fr) !important; } }
+
+.error { color: var(--bad); font-weight: 700; }
+[aria-invalid="true"] { border-color: var(--bad) !important; }
+.parts { margin: 18px 0 0; padding: 0; list-style: none; background: #fff; border: 1.5px solid var(--ink); border-radius: 8px; }
+.parts li { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 28px; padding: 18px 22px; border-bottom: 1px solid var(--line); }
+.parts li:last-child { border-bottom: 0; }
+.parts li > div { flex: 1 1 260px; }
+.parts .done { color: var(--green); font-size: 18px; font-weight: 800; }
+.parts .go { font-size: 16px; min-height: 48px; }
+body > dialog#sign-in h2, body > dialog#details h2 { font: 800 24px/1.2 Overpass, "Segoe UI", sans-serif; }

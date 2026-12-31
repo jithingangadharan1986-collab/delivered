@@ -1,0 +1,506 @@
+// The Delivered page: signing in, asking for a plan, showing plans and keeping bookings.
+// The agent's actions (site-actions.js) call the same object as the buttons.
+import { CARRY, REFUSE, clearlyRefused } from "./cargo.js";
+import { CITIES, PARTNERS } from "./network.js";
+import { Planner } from "./planner.js";
+import { CONTACT_KEY, cleanDetails, clearErrorsOnInput, detailErrors, showErrors } from "./contact.js";
+import { PartnerSpace } from "./partner-space.js";
+
+const $ = (selector) => document.querySelector(selector);
+const DAY_MS = 86400000;
+
+function node(tag, text = "", className = "") {
+  const made = document.createElement(tag);
+  made.textContent = text;
+  if (className) {
+    made.className = className;
+  }
+  return made;
+}
+
+/** A small store in this browser. It works, for this visit only, when storage is off. */
+class Store {
+  static memory = {};
+  static get(key, fallback) {
+    try {
+      return JSON.parse(localStorage.getItem(`delivered-${key}`)) ?? Store.memory[key] ?? fallback;
+    } catch {
+      return Store.memory[key] ?? fallback;
+    }
+  }
+  static set(key, value) {
+    Store.memory[key] = value;
+    try {
+      localStorage.setItem(`delivered-${key}`, JSON.stringify(value));
+    } catch {
+      // The value still lasts until the page closes.
+    }
+  }
+}
+
+class DeliveredPage {
+  start() {
+    this.fillLists();
+    $("#load").value = this.example();
+    for (const button of document.querySelectorAll("[data-view]")) {
+      button.addEventListener("click", () => this.view(button.dataset.view));
+    }
+    for (const button of document.querySelectorAll("[data-mode]")) {
+      button.addEventListener("click", () => this.mode(button.dataset.mode));
+    }
+    $("#type-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.submitText();
+    });
+    $("#list-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.submitList();
+    });
+    $("#list-form").elements.product.addEventListener("change", () => this.checkProduct());
+    $("#load").addEventListener("input", () => { $("#type-stop").hidden = true; });
+    $("#sign").addEventListener("click", () => (this.account ? this.signOut() : this.signIn()));
+    $("#details-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.submitDetails();
+    });
+    $("#clear-bookings").addEventListener("click", () => {
+      if (window.confirm("Clear this list? Each partner's desk keeps its own.")) {
+        Store.set("bookings", []);
+        this.showBookings();
+      }
+    });
+    clearErrorsOnInput($("#details-form"));
+    $("#details-cancel").addEventListener("click", () => $("#details").close());
+    this.showAccount();
+    this.showBookings();
+    this.showSpace();
+  }
+
+  // --- Dates, in India ----------------------------------------------------------------
+  static today() {
+    return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Kolkata", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+  }
+  static addDays(iso, days) {
+    return new Date(Date.parse(`${iso}T00:00:00Z`) + days * DAY_MS).toISOString().slice(0, 10);
+  }
+  /** The next Wednesday that is at least two days away, and the Friday after it. */
+  static exampleDays() {
+    let day = DeliveredPage.addDays(DeliveredPage.today(), 2);
+    while (new Date(`${day}T00:00:00Z`).getUTCDay() !== 3) {
+      day = DeliveredPage.addDays(day, 1);
+    }
+    return [day, DeliveredPage.addDays(day, 2)];
+  }
+  static longDay(iso) {
+    return new Intl.DateTimeFormat("en-GB", { timeZone: "UTC", weekday: "long", day: "numeric", month: "long" }).format(new Date(`${iso}T00:00:00Z`));
+  }
+
+  example() {
+    const [ready, by] = DeliveredPage.exampleDays();
+    return `I need to move 1,500 kg of auto parts from Bengaluru to Chennai. They're ready on ${DeliveredPage.longDay(ready)} and must arrive by ${DeliveredPage.longDay(by)}.`;
+  }
+
+  fillLists() {
+    const form = $("#list-form").elements;
+    for (const name of CARRY) {
+      $("#carry-options").append(new Option(name, name));
+      $("#carry").append(node("li", name));
+    }
+    for (const item of REFUSE) {
+      $("#refuse-options").append(new Option(item.name, item.name));
+      const wrap = node("div");
+      wrap.append(node("dt", item.name), node("dd", item.why));
+      $("#refuse").append(wrap);
+    }
+    for (const city of CITIES) {
+      form.from.append(new Option(city, city, false, city === "Bengaluru"));
+      form.to.append(new Option(city, city, false, city === "Chennai"));
+    }
+    [form.ready.value, form.by.value] = DeliveredPage.exampleDays();
+    form.ready.min = DeliveredPage.addDays(DeliveredPage.today(), 1);
+    form.by.min = form.ready.min;
+  }
+
+  // --- Views and signing in -----------------------------------------------------------
+  view(name) {
+    $("#view-ship").hidden = name !== "ship";
+    $("#view-bookings").hidden = name !== "bookings";
+    for (const button of document.querySelectorAll("[data-view]")) {
+      if (button.dataset.view === name) {
+        button.setAttribute("aria-current", "page");
+      } else {
+        button.removeAttribute("aria-current");
+      }
+    }
+    window.scrollTo(0, 0);
+  }
+  mode(name) {
+    $("#type-form").hidden = name !== "type";
+    $("#list-form").hidden = name !== "form";
+    for (const button of document.querySelectorAll("[data-mode]")) {
+      button.setAttribute("aria-pressed", String(button.dataset.mode === name));
+    }
+  }
+  get account() {
+    return Store.get("account", null);
+  }
+  /** Resolves true once someone is signed in, false when they cancel. */
+  signIn() {
+    const dialog = $("#sign-in");
+    return new Promise((resolve) => {
+      dialog.addEventListener("close", () => {
+        const form = dialog.querySelector("form");
+        const name = form.elements.name.value.trim();
+        if (dialog.returnValue === "ok" && name) {
+          Store.set("account", { name, company: form.elements.company.value.trim() });
+          this.showAccount();
+        }
+        resolve(Boolean(this.account));
+      }, { once: true });
+      dialog.returnValue = "";
+      dialog.showModal();
+    });
+  }
+  signOut() {
+    Store.set("account", null);
+    Store.memory.account = null;
+    this.details = null;
+    this.showAccount();
+  }
+  showAccount() {
+    const account = this.account;
+    $("#who").textContent = account ? `${account.name}${account.company ? `, ${account.company}` : ""}` : "";
+    $("#sign").textContent = account ? "Sign out" : "Sign in";
+  }
+
+  // --- Asking for a plan --------------------------------------------------------------
+  stop(where, title, text) {
+    const box = $(where);
+    box.replaceChildren(node("strong", title), node("span", text));
+    box.hidden = false;
+  }
+  submitText() {
+    const text = $("#load").value.trim();
+    if (!text) {
+      this.stop("#type-stop", "Describe your shipment first", "Say what it is, how heavy, where from, where to and by when.");
+      return;
+    }
+    const refused = clearlyRefused(text);
+    if (refused) {
+      this.stop("#type-stop", `We can't carry ${refused.name.toLowerCase()}`, `${refused.why} Nothing was sent to our partners.`);
+      return;
+    }
+    this.ask(text);
+  }
+  checkProduct() {
+    const refused = REFUSE.find((item) => item.name === $("#list-form").elements.product.value);
+    $("#list-form .go").disabled = Boolean(refused);
+    $("#list-stop").hidden = !refused;
+    if (refused) {
+      this.stop("#list-stop", `We can't carry ${refused.name.toLowerCase()}`, `${refused.why} Choose another product to continue.`);
+    }
+    return !refused;
+  }
+  submitList() {
+    if (!this.checkProduct()) {
+      return;
+    }
+    const form = $("#list-form").elements;
+    if (form.from.value === form.to.value) {
+      this.stop("#list-stop", "Pickup and delivery are in the same city", "Choose two different cities.");
+      return;
+    }
+    if (form.by.value <= form.ready.value) {
+      this.stop("#list-stop", "The delivery day is too early", "Choose a day after the load is ready.");
+      return;
+    }
+    const kg = Number(form.weightKg.value).toLocaleString("en-IN");
+    const budget = form.budget.value ? ` My budget is ₹${Number(form.budget.value).toLocaleString("en-IN")}.` : "";
+    this.ask(`I need to move ${kg} kg of ${form.product.value.toLowerCase()} from ${form.from.value} to ${form.to.value}. They're ready on ${DeliveredPage.longDay(form.ready.value)} and must arrive by ${DeliveredPage.longDay(form.by.value)}.${budget}`);
+  }
+  /** Sign in if needed, then put the words to the agent in the chat. */
+  async ask(text) {
+    if (!this.account && !(await this.signIn())) {
+      return;
+    }
+    this.clearPlans();
+    this.say(text);
+  }
+  say(text) {
+    const input = $("#ns-input");
+    const status = $("#assistant-status");
+    if (!input) {
+      status.scrollIntoView({ block: "center" });
+      return;
+    }
+    input.value = text;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    if (App.needsKey()) {
+      try {
+        sessionStorage.setItem("delivered-waiting", text);
+      } catch {
+        // Without storage, the shipper types the request again after adding a key.
+      }
+      status.textContent = "Your request is ready. Add your AI key below and select Save and start, then press Send.";
+      $("#ns-key")?.scrollIntoView({ block: "center" });
+      $("#ns-key")?.focus();
+      return;
+    }
+    $("#assistant").scrollIntoView({ block: "start" });
+    $("#ns-send").click();
+  }
+
+  /** Saving a key loads the page again, so put a waiting request back in the chat box. */
+  chatReady() {
+    let text = "";
+    try {
+      text = sessionStorage.getItem("delivered-waiting") || "";
+      if (!App.needsKey()) {
+        sessionStorage.removeItem("delivered-waiting");
+      }
+    } catch {
+      return;
+    }
+    const input = $("#ns-input");
+    if (text && input && !App.needsKey()) {
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      $("#assistant-status").textContent = "Your request is in the chat box. Press Send to plan it.";
+      $("#assistant").scrollIntoView({ block: "start" });
+      input.focus();
+    }
+  }
+
+  // --- Plans ----------------------------------------------------------------------------
+  clearPlans() {
+    this.plans = null;
+    this.order = null;
+    $("#plans").hidden = true;
+    $("#plans").replaceChildren();
+  }
+  makePlans({ offers, ...need }) {
+    const result = Planner.choose(need, offers);
+    if (!result.ok) {
+      this.clearPlans();
+      return result;
+    }
+    this.plans = { need, result };
+    const box = $("#plans");
+    const stones = node("div", "", "stones");
+    for (const plan of result.plans) {
+      stones.append(this.stone(plan));
+    }
+    const kg = need.weightKg.toLocaleString("en-IN");
+    box.replaceChildren(node("h2", result.plans.length > 1 ? "Your plans" : "Your plan"), node("p", `${kg} kg of ${need.goods}, ${need.from} to ${need.to}. Nothing is booked yet.`, "lead"), stones);
+    box.hidden = false;
+    return { ...result, shownToShipper: true };
+  }
+  stone(plan) {
+    const card = node("article", "", "stone");
+    const body = node("div", "", "body");
+    body.append(node("p", plan.priceText, "total"), node("p", `Arrives ${plan.arrives}`, "when"));
+    body.firstChild.style.margin = "0";
+    if (plan.daysLate) {
+      body.append(node("p", `${plan.daysLate} ${plan.daysLate === 1 ? "day" : "days"} after your deadline`, "warn"));
+    }
+    if (plan.overBudgetBy) {
+      body.append(node("p", `${plan.overBudgetBy} over your budget`, "warn"));
+    }
+    if (plan.leavesBehindKg) {
+      body.append(node("p", `Leaves ${plan.leavesBehindKg.toLocaleString("en-IN")} kg behind`, "warn"));
+    }
+    const parts = node("ul");
+    for (const part of plan.parts) {
+      const row = node("li");
+      const line = node("strong");
+      line.append(node("span", part.carrier), node("span", part.priceText));
+      row.append(line, node("span", `${part.weightKg.toLocaleString("en-IN")} kg, collected ${part.pickup}, delivered ${part.delivery}`));
+      parts.append(row);
+    }
+    const choose = node("button", `Choose plan ${plan.id}`, "go");
+    choose.type = "button";
+    choose.addEventListener("click", () => this.choosePlan(plan));
+    body.append(parts, choose);
+    card.append(node("h3", `Plan ${plan.id}: ${plan.name}`), body);
+    return card;
+  }
+
+  // --- Booking a chosen plan --------------------------------------------------------------
+  /** Ask for the contact details once, for every company in the plan. */
+  choosePlan(plan) {
+    this.chosen = plan;
+    const form = $("#details-form").elements;
+    const known = this.details || {};
+    const route = `${this.plans.need.from} to ${this.plans.need.to}`;
+    form.contactName.value = known.contactName || this.account?.name || "";
+    form.phone.value = known.phone || "";
+    form.pickupAddress.value = this.detailsRoute === route ? known.pickupAddress : "";
+    form.dropAddress.value = this.detailsRoute === route ? known.dropAddress : "";
+    showErrors($("#details-form"), {});
+    const names = [...new Set(plan.parts.map((part) => part.carrier))].join(" and ");
+    $("#details-lead").textContent = `Type this once. Only ${names} will receive it, on their own websites. Our AI agents never see it. By continuing, you let our agent ask ${names} to book plan ${plan.id}, and you confirm each booking yourself.`;
+    $("#details").showModal();
+    form.phone.focus();
+  }
+  submitDetails() {
+    const form = $("#details-form");
+    const given = Object.fromEntries(new FormData(form));
+    const first = showErrors(form, detailErrors(given));
+    if (first) {
+      first.focus();
+      return;
+    }
+    this.details = cleanDetails(given);
+    this.detailsRoute = `${this.plans.need.from} to ${this.plans.need.to}`;
+    this.order = { plan: this.chosen, booked: this.chosen.parts.map(() => null) };
+    $("#details").close();
+    this.showOrder();
+    this.bookPart(0);
+  }
+  bookPart(i) {
+    if (document.querySelector('.ns-inputbar[data-turn-active="true"]')) {
+      $("#order-note").textContent = "The agent is still working. Try again when it has finished.";
+      return;
+    }
+    const { plan } = this.order;
+    const part = plan.parts[i];
+    this.approved = new URL(PARTNERS.find((partner) => partner.name === part.carrier)?.url || "about:blank").host;
+    const count = plan.parts.length > 1 ? ` This is part ${i + 1} of ${plan.parts.length}.` : "";
+    this.say(`I choose plan ${plan.id}. Please book this part now: ${part.weightKg} kg of ${this.plans.need.goods} with ${part.carrier}, collected on ${part.pickupDate}, for ${part.priceText}.${count} My contact details are ready.`);
+  }
+  /** The approval given in the details form covers one call to that partner. */
+  approvedToBook(peer) {
+    const host = String(peer).replace(/^https?:\/\//, "").split("/")[0];
+    const yes = Boolean(this.approved) && host === this.approved;
+    if (yes) {
+      this.approved = "";
+    }
+    return yes;
+  }
+  /** Hand the details to one company in the chosen plan. They never reach a model. */
+  useDetails(carrier) {
+    const part = this.order?.plan.parts.find((item, i) => item.carrier === carrier && !this.order.booked[i]);
+    if (!this.details || !part) {
+      return { ok: false, reason: "The shipper has not chosen a plan with this company yet. Ask them to select the Choose button on a plan, where the page collects their contact details." };
+    }
+    return { ok: true, note: `The details are ready and go to ${carrier} privately.`, sly_data: { [CONTACT_KEY]: this.details } };
+  }
+  showOrder() {
+    const { plan, booked } = this.order;
+    const list = node("ol", "", "parts");
+    plan.parts.forEach((part, i) => {
+      const row = node("li");
+      const words = node("div");
+      words.append(node("strong", `${part.carrier}, ${part.priceText}`), node("br"), node("span", `${part.weightKg.toLocaleString("en-IN")} kg, collected ${part.pickup}, delivered ${part.delivery}`));
+      row.append(words);
+      if (booked[i]) {
+        row.append(node("span", `Booked: ${booked[i]}`, "done"));
+      } else {
+        const button = node("button", `Book with ${part.carrier}`, "go");
+        button.type = "button";
+        button.addEventListener("click", () => this.bookPart(i));
+        row.append(button);
+      }
+      list.append(row);
+    });
+    const left = booked.filter((item) => !item).length;
+    const lead = left === 0 ? "Everything is booked. Consider it delivered." : left < booked.length ? "One part is booked and stands on its own. Book the other to complete the plan." : "Open the company's window in the chat above, then confirm.";
+    const note = node("p", lead, "lead");
+    note.id = "order-note";
+    note.setAttribute("role", "status");
+    $("#plans").replaceChildren(node("h2", left === 0 ? `Plan ${plan.id} is booked` : `Booking plan ${plan.id}`), note, list);
+  }
+
+  // --- Bookings -------------------------------------------------------------------------
+  saveBooking(booking) {
+    if (!/^[A-Z]{2}-\d{5}$/.test(booking.bookingNumber)) {
+      return { ok: false, reason: "That is not a booking number a partner gives. Nothing was saved." };
+    }
+    const list = Store.get("bookings", []);
+    if (list.some((item) => item.bookingNumber === booking.bookingNumber)) {
+      return { ok: true, note: "This booking was already on the shipper's list." };
+    }
+    Store.set("bookings", [booking, ...list]);
+    this.showBookings();
+    const i = this.order ? this.order.plan.parts.findIndex((part, k) => !this.order.booked[k] && part.carrier === booking.carrier && part.weightKg === booking.weightKg) : -1;
+    if (i >= 0) {
+      this.order.booked[i] = booking.bookingNumber;
+      this.showOrder();
+    }
+    return { ok: true, note: "Shown on the shipper's Bookings page." };
+  }
+  showBookings() {
+    const list = Store.get("bookings", []);
+    $("#booking-count").textContent = `(${list.length})`;
+    $("#booking-count").hidden = list.length === 0;
+    $("#no-bookings").hidden = list.length > 0;
+    $("#clear-bookings").hidden = list.length === 0;
+    $("#bookings").replaceChildren(...list.map((item) => {
+      const card = node("article");
+      const left = node("div");
+      left.append(node("h2", item.route), node("p", `${item.weightKg.toLocaleString("en-IN")} kg of ${item.goods}`));
+      const middle = node("div");
+      middle.append(node("strong", item.carrier), node("p", item.bookingNumber));
+      const right = node("div");
+      right.append(node("strong", `Arrives ${item.delivery}`), node("p", `Collected ${item.pickup}`));
+      card.append(left, middle, right, node("div", item.priceText, "amount"));
+      return card;
+    }));
+  }
+
+  // --- Live truck space -----------------------------------------------------------------
+  async showSpace() {
+    const body = $("#space tbody");
+    const rows = [];
+    for (const { partner, days } of await PartnerSpace.read(PARTNERS)) {
+      if (!days) {
+        const row = node("tr");
+        const cell = node("td", `${partner.name}'s website isn't answering.`);
+        cell.colSpan = 4;
+        row.append(cell);
+        rows.push([`9${partner.name}`, row]);
+        continue;
+      }
+      for (const day of days.slice(0, 4)) {
+        const row = node("tr");
+        const button = node("button", "Plan with this", "outline");
+        button.type = "button";
+        button.setAttribute("aria-label", `Plan with ${partner.name} on ${day.label}`);
+        button.addEventListener("click", () => {
+          this.mode("type");
+          $("#load").value = `I need to move 500 kg of auto parts from Bengaluru to Chennai with ${partner.name}, collected on ${DeliveredPage.longDay(day.date)}.`;
+          $("#load").focus();
+          $("#load").scrollIntoView({ block: "center" });
+        });
+        const action = node("td");
+        action.append(button);
+        row.append(node("td", partner.name), node("td", day.label), node("td", `${day.freeKg.toLocaleString("en-IN")} kg`, "num"), action);
+        rows.push([day.date + partner.name, row]);
+      }
+    }
+    body.replaceChildren(...rows.sort((a, b) => a[0].localeCompare(b[0])).map((item) => item[1]));
+  }
+
+  /** For the agents: today, the calendar, the cities and what Delivered carries. */
+  readRules() {
+    const today = DeliveredPage.today();
+    return {
+      today,
+      calendar: Array.from({ length: 15 }, (_, i) => DeliveredPage.addDays(today, i)).map((iso) => `${DeliveredPage.longDay(iso)} = ${iso}`),
+      cities: CITIES, weCarry: CARRY,
+      weCannotCarry: Object.fromEntries(REFUSE.map((item) => [item.name, item.why])),
+      partners: PARTNERS.map((partner) => partner.name),
+    };
+  }
+}
+
+export class App {
+  static page = null;
+  /** site.js replaces this once the chat has loaded. */
+  static needsKey = () => true;
+}
+
+if (typeof document !== "undefined" && document.querySelector("#type-form")) {
+  App.page = new DeliveredPage();
+  App.page.start();
+}

@@ -1,0 +1,5 @@
+{
+  "marketplace": "http://127.0.0.1:8080/",
+  "southline": "http://localhost:8081/",
+  "quickaxle": "http://localhost:8083/"
+}

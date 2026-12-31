@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{{NAME}} booking desk</title>
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/desk.js"></script>
+</head>
+<body class="desk-page">
+<div class="hero-bar hero" style="display:block;margin-top:0"><header class="top"><a class="brand" href="index.html">{{NAME}}</a><nav aria-label="Main"><a href="index.html">Website</a></nav></header></div>
+<main class="desk">
+  <section>
+    <h2>Bookings</h2>
+    <p id="empty" hidden>No bookings yet. When someone books on this website or through another website's agent, it shows here.</p>
+    <div id="bookings"></div>
+    <p class="quiet">This demo desk shows bookings made in this browser.</p>
+    <button type="button" class="plain" id="clear" hidden>Clear demo bookings</button>
+  </section>
+</main>
+</body>
+</html>

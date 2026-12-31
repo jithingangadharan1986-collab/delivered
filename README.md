@@ -1,1 +1,82 @@
-# delivered
+# Delivered
+
+*Consider it delivered.* An autonomous shipment planning and logistics marketplace, built
+for the Open Agentic Web Challenge.
+
+A shipper says what they need moved. Delivered's agent asks independent transport
+companies' own agents, each on its own website, then works out plans: one truck, a split
+load or a later date. It books only when the shipper approves.
+
+| Website | Folder | Address when run here |
+| --- | --- | --- |
+| Delivered, the marketplace | `marketplace-src/` | http://127.0.0.1:8080 |
+| Southline Surface, shared trucks | `partner-kit/partners/southline/` | http://localhost:8081 |
+| Quickaxle Express, direct vans | `partner-kit/partners/quickaxle/` | http://localhost:8083 |
+
+The transport companies are invented. Bookings are simulated and no truck is sent.
+
+## Run it on your computer
+
+You need Node.js 22 or newer. In this folder:
+
+    node start.mjs
+
+Open http://127.0.0.1:8080. Use that address, not `localhost:8080`: the partners accept
+bookings only from the exact address they know. Add an AI key in "AI model settings". One
+key on Delivered covers the partners' agents too. A Claude key uses Sonnet 5.6.
+
+## How the agents work together
+
+1. `delivered_planner` reads the request. `cargo_checker` judges goods that are not plainly allowed.
+2. The planner asks each partner's agent, after the shipper agrees to each one.
+3. Partners answer with days, weights and prices from their own rules (`find_options`).
+4. `js/planner.js` compares every one-truck and two-truck plan. The agent explains the trade-off.
+5. The shipper chooses and types their contact details once, in Delivered. The details go to each
+   chosen partner as private context (`sly_data`): no AI model sees them.
+6. Each partner opens its own window, where the shipper confirms with one button.
+
+The AI model understands, asks, negotiates and explains. Prices, space, plans and booking
+numbers are worked out in code.
+
+## Put it online
+
+The three websites need three web addresses. `sites.live.json` holds them, and each build
+puts them where the sites look for each other.
+
+1. Push this folder to a public GitHub repository. `dist/` is built, so leave it out.
+2. On Netlify, add three sites from that repository, named as in `sites.live.json`:
+
+| Site | Build command | Publish directory |
+| --- | --- | --- |
+| The marketplace | `node build-all.mjs` | `dist/marketplace` |
+| Southline | `node build-all.mjs` | `dist/southline` |
+| Quickaxle | `node build-all.mjs` | `dist/quickaxle` |
+
+Leave the base and package directories empty. To change an address, edit `sites.live.json`:
+all three sites then build again. Never commit an API key.
+
+## Change something
+
+| To change | Edit |
+| --- | --- |
+| The marketplace page, planner and agents | `marketplace-src/` |
+| A partner's prices, rules, look or wording | `partner-kit/partners/<name>/` |
+| What all partners share | `partner-kit/shared/` |
+
+`node start.mjs` builds before it runs, so restart it to see a change. To add a transport
+company, copy a folder in `partner-kit/partners/`, change it, and add its address to both
+`sites` files and its port to `start.mjs`.
+
+## Known limits
+
+- Bookings and sign-in are kept in one browser, and sign-in has no password.
+- Bookings do not reduce the free space shown, so the demo can be repeated. A live company would subtract them on its server.
+- Southline's lowest price can be read in its public code. A live company would keep it on a server.
+- Each half of a split load is booked separately. If the second fails, the first still stands.
+
+`toolkit/` holds the parts of [cognizant-ai-labs/agentic-web](https://github.com/cognizant-ai-labs/agentic-web)
+that this project is built with, copied from `skills/agentify-website` at commit
+`7d00d2bb923b` under the Apache License 2.0. Its optional LangChain runner is left out,
+and the build changes the Claude model its settings panel suggests. This project uses the
+same license: see `LICENSE`. Fonts:
+SIL Open Font License, in each `fonts/OFL.txt`.

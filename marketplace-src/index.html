@@ -1,0 +1,111 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Delivered. Consider it delivered.</title>
+<meta name="description" content="Delivered plans your shipment with independent transport companies' own agents, and books only when you approve.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/app.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<header class="top">
+  <div class="wide">
+    <a class="brand" href="index.html">Delivered</a>
+    <nav aria-label="Main">
+      <button type="button" data-view="ship" aria-current="page">Ship</button>
+      <button type="button" data-view="bookings">Bookings <span id="booking-count" hidden></span></button>
+      <span id="who"></span>
+      <button type="button" id="sign" class="outline">Sign in</button>
+    </nav>
+  </div>
+</header>
+
+<main class="wide">
+<div id="view-ship">
+  <section class="sign">
+    <div class="sign-inner">
+      <div class="pitch">
+        <h1>Consider it delivered.</h1>
+        <p>Tell us what you're moving. Our agent plans it with independent transport companies, splits the load or shifts the date when it has to, and books only when you say yes.</p>
+      </div>
+      <div class="ask">
+        <h2>What do you need to move?</h2>
+        <div class="tabs" role="group" aria-label="How to ask">
+          <button type="button" data-mode="type" aria-pressed="true">Describe it</button>
+          <button type="button" data-mode="form" aria-pressed="false">Choose from lists</button>
+        </div>
+        <form id="type-form">
+          <textarea id="load" name="load" rows="4" aria-label="Describe your shipment"></textarea>
+          <div class="stop" id="type-stop" role="alert" hidden></div>
+          <div class="row"><button class="go" type="submit">Plan my shipment</button><span class="hint">Include the product, weight, both cities and your deadline.</span></div>
+        </form>
+        <form id="list-form" hidden>
+          <div class="fields">
+            <label class="full">Product<select name="product"><optgroup label="We carry" id="carry-options"></optgroup><optgroup label="We can't carry" id="refuse-options"></optgroup></select></label>
+            <label>From<select name="from"></select></label>
+            <label>To<select name="to"></select></label>
+            <label>Weight (kg)<input name="weightKg" type="number" min="1" max="30000" value="1500" required></label>
+            <label>Budget (₹, optional)<input name="budget" type="number" min="1"></label>
+            <label>Ready to collect<input name="ready" type="date" required></label>
+            <label>Deliver by<input name="by" type="date" required></label>
+          </div>
+          <div class="stop" id="list-stop" role="alert" hidden></div>
+          <div class="row"><button class="go" type="submit">Find transport</button></div>
+        </form>
+      </div>
+    </div>
+  </section>
+
+  {{ASSISTANT}}
+
+  <section>
+    <h2>Truck space leaving soon</h2>
+    <p class="lead">Live from each partner's own website.</p>
+    <div class="scroll"><table id="space">
+      <thead><tr><th scope="col">Partner</th><th scope="col">Leaves</th><th scope="col" class="num">Free space</th><th scope="col"></th></tr></thead>
+      <tbody><tr><td colspan="4">Asking the partners…</td></tr></tbody>
+    </table></div>
+  </section>
+
+  <section class="lists">
+    <div><h2>What we carry</h2><ul id="carry"></ul></div>
+    <div><h2>What we can't carry</h2><dl id="refuse"></dl></div>
+  </section>
+</div>
+
+<div id="view-bookings" hidden>
+  <h1 class="plain-title" id="bookings-title">Bookings</h1>
+  <p id="no-bookings" class="empty">Nothing booked yet. Plan a shipment, and each booking shows here with its number.</p>
+  <div id="bookings"></div>
+  <button type="button" class="outline" id="clear-bookings" hidden>Clear demo bookings</button>
+</div>
+</main>
+
+<footer><div class="wide">Delivered is a hackathon demo. The transport companies are not real, and no truck is sent.</div></footer>
+
+<dialog id="sign-in" aria-labelledby="sign-title">
+  <form method="dialog">
+    <h2 id="sign-title">Sign in</h2>
+    <p>This demo has no passwords. Your name stays in this browser and is never given to the agents.</p>
+    <label>Your name<input name="name" autocomplete="name" maxlength="60" required></label>
+    <label>Company (optional)<input name="company" autocomplete="organization" maxlength="80"></label>
+    <div class="row"><button class="go" value="ok">Sign in</button><button class="outline" value="cancel" formnovalidate>Cancel</button></div>
+  </form>
+</dialog>
+<dialog id="details" aria-labelledby="details-title">
+  <form id="details-form" novalidate>
+    <h2 id="details-title">Who and where?</h2>
+    <p id="details-lead"></p>
+    <label>Your name<input name="contactName" autocomplete="name" maxlength="80" aria-describedby="contactName-error"><span class="error" id="contactName-error" hidden></span></label>
+    <label>Mobile number<input name="phone" type="tel" autocomplete="tel" maxlength="16" aria-describedby="phone-error"><span class="error" id="phone-error" hidden></span></label>
+    <label>Pickup address<input name="pickupAddress" autocomplete="street-address" maxlength="200" aria-describedby="pickupAddress-error"><span class="error" id="pickupAddress-error" hidden></span></label>
+    <label>Delivery address<input name="dropAddress" autocomplete="off" maxlength="200" aria-describedby="dropAddress-error"><span class="error" id="dropAddress-error" hidden></span></label>
+    <div class="row"><button class="go" type="submit">Share and start booking</button><button class="outline" type="button" id="details-cancel">Cancel</button></div>
+  </form>
+</dialog>
+</body>
+</html>

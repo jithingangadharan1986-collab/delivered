@@ -1,0 +1,64 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Quickaxle Express, next-day vans</title>
+<meta name="description" content="Quickaxle Express runs direct vans with next-day delivery on routes up to 600 km.">
+<link rel="agent-manifest" href="agent-manifest.json">
+<link rel="icon" href="favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="styles.css">
+<script type="module" src="js/page.js"></script>
+<script type="module" src="site.js"></script>
+</head>
+<body>
+<section class="hero">
+  <header class="top">
+    <a class="brand" href="index.html">Quickaxle</a>
+    <nav aria-label="Main"><a href="#quote">Price a van</a><a href="#assistant">Ask our agent</a><a href="desk.html">Booking desk</a></nav>
+  </header>
+  <div class="pitch">
+    <h1>There by tomorrow.</h1>
+    <p>One van, your load, no other stops. Up to 800 kg on routes up to 600 km, every day of the week.</p>
+  </div>
+</section>
+<main>
+  <section id="quote" class="quote">
+    <h2>Price a van</h2>
+    <form id="quote-form" class="fields">
+      <label>From<select name="from"></select></label>
+      <label>To<select name="to"></select></label>
+      <label>Pickup day<input name="pickupDate" type="date" required></label>
+      <label>Weight, kg<input name="weightKg" type="number" min="1" max="30000" value="500" required></label>
+      <label>What are you sending?<input name="goods" value="Auto parts" maxlength="80" required></label>
+      <label>Kind of goods<select name="goodsClass"></select></label>
+      <label>Can anything break?<select name="fragile" data-type="boolean"><option value="no">No</option><option value="yes">Yes</option></select></label>
+      <label>Someone there until 9 pm?<select name="receiverUntil9pm" data-type="boolean"><option value="yes">Yes</option><option value="no">No</option></select></label>
+      <button class="primary" type="submit">Show the price</button>
+    </form>
+    <div class="outcome">
+      <div id="quote-result" class="result" role="status" hidden></div>
+      {{BOOK_FORM}}
+      <div id="booked" class="booked" role="status" hidden></div>
+    </div>
+  </section>
+
+  <section class="pair">
+    <div>
+      <h2>Vans this week</h2>
+      <table id="schedule" class="board">
+        <thead><tr><th scope="col">Day</th><th scope="col">Space left</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+    <div>
+      <h2>Not in our vans</h2>
+      <dl id="refusals"></dl>
+    </div>
+  </section>
+
+  {{ASSISTANT}}
+</main>
+<footer id="contact">Quickaxle Express is a demo company for a hackathon. Bookings are simulated and no van is sent.</footer>
+</body>
+</html>
