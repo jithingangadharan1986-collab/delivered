@@ -60,10 +60,11 @@ export class PartnerChoice {
   /**
    * The shipper selected "Plan my shipment": the ticked partners may be asked.
    *
+   * :param picked: The host of a partner whose own truck the shipper picked, if they did.
    * :return: False when no partner is ticked, so nothing was allowed.
    */
-  allowTicked() {
-    const hosts = this.ticked;
+  allowTicked(picked) {
+    const hosts = [...new Set([...this.ticked, ...(picked ? [picked] : [])])];
     if (hosts.length === 0) {
       return false;
     }

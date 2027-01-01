@@ -13,8 +13,8 @@ export class Carrier extends CarrierBase {
       freeByWeekday: [0, 2500, 1800, 1200, 2500, 900, 1600],
       pricing: "By weight and distance, or by volume when the load is bulky. Loads that cannot be stacked cost more. Bringing the load to our depot costs less.",
       asks: [
-        { field: "stackable", question: "Can other goods be stacked on top of these boxes?" },
-        { field: "dropAtDepot", question: "Will you bring the load to our depot, or should we collect it from your door?" },
+        { field: "stackable", question: "Can other goods be stacked on top of these boxes?", exampleAnswer: true },
+        { field: "dropAtDepot", question: "Will you bring the load to our depot, or should we collect it from your door?", answers: { yes: "We'll bring it to the depot", no: "Collect from our door" }, exampleAnswer: false },
       ],
       refuses: {
         perishable: "Our trucks are not chilled and take two days or more.",

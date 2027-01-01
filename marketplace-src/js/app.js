@@ -77,6 +77,11 @@ class DeliveredPage {
     $("#save-to-account").addEventListener("click", () => this.signIn("create"));
     window.addEventListener("focus", () => this.syncBookings());
     clearErrorsOnInput($("#details-form"));
+    $("#truck-form").addEventListener("submit", (event) => {
+      event.preventDefault();
+      this.submitTruck();
+    });
+    $("#truck-cancel").addEventListener("click", () => $("#truck").close());
     $("#details-cancel").addEventListener("click", () => $("#details").close());
     this.choice = new PartnerChoice(PARTNERS);
     this.choice.show();
@@ -121,8 +126,10 @@ class DeliveredPage {
 
   fillLists() {
     const form = $("#list-form").elements;
+    const truck = $("#truck-form").elements;
     for (const name of CARRY) {
       $("#carry-options").append(new Option(name, name));
+      truck.product.append(new Option(name, name));
       $("#carry").append(node("li", name));
     }
     for (const item of REFUSE) {
@@ -134,6 +141,8 @@ class DeliveredPage {
     for (const city of CITIES) {
       form.from.append(new Option(city, city, false, city === "Bengaluru"));
       form.to.append(new Option(city, city, false, city === "Chennai"));
+      truck.from.append(new Option(city, city, false, city === "Bengaluru"));
+      truck.to.append(new Option(city, city, false, city === "Chennai"));
     }
     [form.ready.value, form.by.value] = DeliveredPage.exampleDays();
     form.ready.min = DeliveredPage.addDays(DeliveredPage.today(), 1);
@@ -307,9 +316,13 @@ class DeliveredPage {
     const budget = form.budget.value ? ` My budget is ₹${Number(form.budget.value).toLocaleString("en-IN")}.` : "";
     this.ask(`I need to move ${kg} kg of ${form.product.value.toLowerCase()} from ${form.from.value} to ${form.to.value}. They're ready on ${DeliveredPage.longDay(form.ready.value)} and must arrive by ${DeliveredPage.longDay(form.by.value)}.${budget}`, "#list-stop");
   }
-  /** Sign in if needed, note who may be asked, then put the words to the agent in the chat. */
-  async ask(text, where) {
-    if (this.choice.ticked.length === 0) {
+  /**
+   * Sign in if needed, note who may be asked, then put the words to the agent in the chat.
+   *
+   * :param truck: The one truck the shipper picked with "Plan with this", if they did.
+   */
+  async ask(text, where, truck = null) {
+    if (!truck && this.choice.ticked.length === 0) {
       this.stop(where, "No partner is ticked", "Open Choose who we ask, below, and tick at least one.");
       return;
     }
@@ -318,13 +331,20 @@ class DeliveredPage {
       return;
     }
     $(where).hidden = true;
+    $("#truck").close();
     if (!this.account && !(await this.signIn())) {
       return;
     }
-    this.choice.allowTicked();
+    this.choice.allowTicked(truck?.host);
+    this.truck = truck && { ...truck, request: text };
     this.clearPlans();
     this.newChat();
     this.say(text);
+  }
+  /** The picked truck, until the shipper's next message: that one may ask for other trucks. */
+  pickedTruck() {
+    const last = [...document.querySelectorAll("#ns-msgs .ns-msg.user")].at(-1);
+    return this.truck && last?.textContent.trim() === this.truck.request ? this.truck : null;
   }
   agentIsWorking() {
     return Boolean($('.ns-inputbar[data-turn-active="true"]'));
@@ -415,6 +435,11 @@ class DeliveredPage {
     $("#plans").replaceChildren();
   }
   makePlans({ offers, ...need }) {
+    const truck = this.pickedTruck();
+    if (truck) {
+      offers = offers.filter((offer) => offer.carrier === truck.name)
+        .map((offer) => ({ ...offer, options: offer.options.filter((option) => option.pickupDate === truck.date) }));
+    }
     const result = Planner.choose(need, offers);
     if (!result.ok) {
       this.clearPlans();
@@ -749,9 +774,10 @@ class DeliveredPage {
     const body = $("#space tbody");
     const rows = [];
     const answers = await PartnerSpace.read(PARTNERS);
-    this.partnerAsks = Object.fromEntries(answers.filter(({ asks }) => asks.length).map(({ partner, asks }) => [partner.name, asks]));
+    this.partnerAsks = Object.fromEntries(answers.filter(({ asks }) => asks.length).map(({ partner, asks }) => [partner.name, asks.map((ask) => ask.question)]));
     this.lastPickups = Object.fromEntries(answers.filter(({ lastPickup }) => lastPickup).map(({ partner, lastPickup }) => [partner.name, lastPickup]));
-    for (const { partner, days } of answers) {
+    for (const answer of answers) {
+      const { partner, days } = answer;
       if (!days) {
         const row = node("tr");
         const cell = node("td", `${partner.name}'s website isn't answering.`);
@@ -765,12 +791,7 @@ class DeliveredPage {
         const button = node("button", "Plan with this", "outline");
         button.type = "button";
         button.setAttribute("aria-label", `Plan with ${partner.name} on ${day.label}`);
-        button.addEventListener("click", () => {
-          this.mode("type");
-          $("#load").value = `I need to move 500 kg of auto parts from Bengaluru to Chennai with ${partner.name}, collected on ${DeliveredPage.longDay(day.date)}.`;
-          $("#load").focus();
-          $("#load").scrollIntoView({ block: "center" });
-        });
+        button.addEventListener("click", () => this.pickTruck(answer, day));
         const action = node("td");
         action.append(button);
         row.append(node("td", partner.name), node("td", day.label), node("td", `${day.freeKg.toLocaleString("en-IN")} kg`, "num"), action);
@@ -778,6 +799,57 @@ class DeliveredPage {
       }
     }
     body.replaceChildren(...rows.sort((a, b) => a[0].localeCompare(b[0])).map((item) => item[1]));
+  }
+
+  /** "Plan with this": ask what this truck should carry, with an example filled in. */
+  pickTruck({ partner, leastKg, routes, asks }, day) {
+    this.picking = { name: partner.name, host: new URL(partner.url).host, date: day.date, freeKg: day.freeKg, leastKg, routes, asks };
+    const form = $("#truck-form").elements;
+    $("#truck-title").textContent = `Plan with ${partner.name}`;
+    $("#truck-lead").textContent = `Collected on ${DeliveredPage.longDay(day.date)}. Up to ${day.freeKg.toLocaleString("en-IN")} kg is free.`;
+    $("#truck-who").textContent = `Our agent asks only ${partner.name}. Your name, phone number and address are not sent.`;
+    form.weightKg.min = leastKg;
+    form.weightKg.max = day.freeKg;
+    form.weightKg.value = Math.min(Number(form.weightKg.value) || 500, day.freeKg);
+    form.by.min = DeliveredPage.addDays(day.date, 1);
+    form.by.value = DeliveredPage.addDays(day.date, 4);
+    $("#truck-asks").replaceChildren(...asks.map((ask, i) => {
+      const group = node("fieldset");
+      group.append(node("legend", ask.question));
+      for (const value of ["yes", "no"]) {
+        const label = node("label");
+        const choice = node("input");
+        Object.assign(choice, { type: "radio", name: `ask${i}`, value, checked: ask.example === (value === "yes") });
+        label.append(choice, ask[value]);
+        group.append(label);
+      }
+      return group;
+    }));
+    $("#truck-stop").hidden = true;
+    $("#truck").showModal();
+  }
+  submitTruck() {
+    const truck = this.picking;
+    const given = Object.fromEntries(new FormData($("#truck-form")));
+    const kg = Number(given.weightKg);
+    if (!(kg >= truck.leastKg && kg <= truck.freeKg)) {
+      this.stop("#truck-stop", "That weight doesn't fit this truck", `${truck.name} can take ${truck.leastKg.toLocaleString("en-IN")} to ${truck.freeKg.toLocaleString("en-IN")} kg that day.`);
+      return;
+    }
+    if (given.from === given.to) {
+      this.stop("#truck-stop", "Pickup and delivery are in the same city", "Choose two different cities.");
+      return;
+    }
+    if (truck.routes && !truck.routes.includes(`${given.from} and ${given.to}`) && !truck.routes.includes(`${given.to} and ${given.from}`)) {
+      this.stop("#truck-stop", `${truck.name} doesn't run between these cities`, "Choose other cities, or another company's truck.");
+      return;
+    }
+    if (!given.by || given.by <= truck.date) {
+      this.stop("#truck-stop", "The delivery day is too early", "Choose a day after the truck leaves.");
+      return;
+    }
+    const answers = truck.asks.map((ask, i) => `${ask.question} ${ask[given[`ask${i}`]]}.`).join(" ");
+    this.ask(`I need to move ${kg.toLocaleString("en-IN")} kg of ${given.product.toLowerCase()} from ${given.from} to ${given.to} with ${truck.name} only, collected on ${DeliveredPage.longDay(truck.date)} and no other day. It must arrive by ${DeliveredPage.longDay(given.by)}. ${answers}`, "#truck-stop", truck);
   }
 
   /** For the agents: today, the calendar, the cities and what Delivered carries. */

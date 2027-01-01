@@ -49,6 +49,7 @@ website_make_plans does all the arithmetic.
 2. Ask the partners
 {partner_rules}
 - In one step, call {{PARTNERS}} with the same request. Write it for an agent that knows nothing yet: goods, total weight, cities, the ready date and deadline as YYYY-MM-DD, box sizes if known, and a clear answer to every question in partnersAlwaysAsk, such as "Nothing is fragile. Someone in Chennai can receive it until 9 pm." Ask for all their options, before and after the deadline, with each day's date, weight and price, and their starting charge, price per kg, lowest price and smallest part.
+- If the shipper wants only one company, ask only that one. If they want one pickup day and no other, give it that day as the ready date, and pass only that day's option to website_make_plans.
 - If a partner still cannot give a price without an answer, and the shipper has not given it, ask for that one thing. When the shipper answers, ask the partners again with the answers. Leave out questions a partner can do without.
 
 3. Plan

@@ -17,8 +17,8 @@ export class Carrier extends CarrierBase {
       freeByWeekday: [400, 800, 800, 800, 800, 800, 800],
       pricing: "Fixed. One van for the route, by weight and distance. Door collection and delivery are included. Fragile loads cost 10% more for extra padding and a second handler.",
       asks: [
-        { field: "fragile", question: "Can anything in the load break?" },
-        { field: "receiverUntil9pm", question: "Will someone be there to receive it until 9 pm?" },
+        { field: "fragile", question: "Can anything in the load break?", exampleAnswer: false },
+        { field: "receiverUntil9pm", question: "Will someone be there to receive it until 9 pm?", exampleAnswer: true },
       ],
       refuses: {
         battery: "Our vans run overnight with no driver change, so we do not take batteries.",

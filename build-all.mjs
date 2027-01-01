@@ -55,7 +55,7 @@ for (const item of ["js", "fonts", "favicon.svg", "site.js", "site-actions.js"])
 }
 cpSync(join(root, "partner-kit/shared/chat-follow.js"), join(out, "chat-follow.js"));
 writeFileSync(join(out, "js/database-config.js"), `// Written by build-all.mjs. The address is public: the database's own rules protect the data.\nexport const DATABASE = ${database ? JSON.stringify({ rows: JSON.parse(read(database)).rows }) : "null"};\nexport const COMPANY = "delivered";\n`);
-for (const file of ["contact.js", "key-check.js", "database.js"]) {
+for (const file of ["contact.js", "key-check.js", "ai-retry.js", "database.js"]) {
   cpSync(join(root, "partner-kit/shared/js", file), join(out, "js", file));
 }
 cpSync(join(skill, "runtime"), join(out, "runtime"), { recursive: true });

@@ -7,6 +7,7 @@
 import { App } from "./js/app.js";
 import { ChatFollow } from "./chat-follow.js";
 import { KeyCheck } from "./js/key-check.js";
+import { AiRetry } from "./js/ai-retry.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -145,6 +146,10 @@ export class AssistantMount {
     // The shipper already named this partner and approved the booking on this page.
     if (App.page.approvedToBook(info.peerOrigin)) {
       return "allow";
+    }
+    // "Plan with this" names one company, so its first message goes to no other.
+    if (App.page.pickedTruck() && App.page.pickedTruck().host !== info.peerOrigin) {
+      return "decline";
     }
     // One choice covers every partner, so most calls need no card at all.
     // The message's own bubble marks the turn: "New chat" starts the count of messages again.
@@ -315,5 +320,6 @@ export class AssistantMount {
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
   KeyCheck.start();
+  AiRetry.start();
   await AssistantMount.start();
 }

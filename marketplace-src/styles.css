@@ -89,9 +89,15 @@ textarea { width: 100%; resize: vertical; padding: 14px 16px; border: 1.5px soli
 #bookings h2 { font-size: 22px; } #bookings p { margin: 0; }
 #bookings article > div { flex: 1 1 200px; } #bookings .amount { flex: 0 0 auto; font-size: 26px; font-weight: 900; }
 footer { background: var(--green); color: #fff; padding: 26px 0 22px; }
-#sign-in, #details { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 12px; padding: 28px; }
-#sign-in::backdrop, #details::backdrop { background: rgb(23 33 28 / .55); }
-#sign-in p, #details p { margin: 0; color: var(--mute); }
+#sign-in, #details, #truck { width: min(480px, calc(100vw - 32px)); border: 0; border-radius: 12px; padding: 28px; }
+#sign-in::backdrop, #details::backdrop, #truck::backdrop { background: rgb(23 33 28 / .55); }
+#sign-in p, #details p, #truck p { margin: 0; color: var(--mute); }
+#truck-asks { display: grid; gap: 14px; }
+#truck fieldset { display: flex; flex-wrap: wrap; gap: 2px 24px; margin: 0; padding: 0; border: 0; }
+#truck legend { padding: 0; font-size: 15px; font-weight: 700; }
+#truck fieldset label { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 16px; font-weight: 400; }
+#truck fieldset input { width: 20px; min-height: 20px; height: 20px; padding: 0; flex: none; accent-color: var(--green); }
+#truck #truck-who { font-size: 15px; }
 [hidden] { display: none !important; }
 @media (max-width: 640px) { .wide { padding-left: 16px; padding-right: 16px; } .assistant-panels { grid-template-columns: minmax(0, 1fr) !important; } }
 
@@ -105,4 +111,4 @@ footer { background: var(--green); color: #fff; padding: 26px 0 22px; }
 .parts .done { color: var(--green); font-size: 18px; font-weight: 800; }
 .parts .busy { color: var(--mute); font-weight: 700; }
 .parts .go { font-size: 16px; min-height: 48px; }
-body > dialog#sign-in h2, body > dialog#details h2 { font: 800 24px/1.2 Overpass, "Segoe UI", sans-serif; }
+body > dialog#sign-in h2, body > dialog#details h2, body > dialog#truck h2 { font: 800 24px/1.2 Overpass, "Segoe UI", sans-serif; }

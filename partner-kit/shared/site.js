@@ -8,6 +8,7 @@ import { App } from "./js/page.js";
 import { LoadActions } from "./js/load-actions.js";
 import { ChatFollow } from "./chat-follow.js";
 import { KeyCheck } from "./js/key-check.js";
+import { AiRetry } from "./js/ai-retry.js";
 
 /**
  * Boots the browser runtime in the page's assistant section.
@@ -330,5 +331,6 @@ export class AssistantMount {
 // Boot only in a browser. Node tests import this file to check the dialog's words.
 if (typeof window !== "undefined") {
   KeyCheck.start();
+  AiRetry.start();
   await AssistantMount.start();
 }

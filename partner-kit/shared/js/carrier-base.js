@@ -36,7 +36,7 @@ export class CarrierBase {
   }
 
   // --- A partner overrides these ------------------------------------------------------
-  /** {name, prefix, summary, minKg, maxKg, runsOn: [0-6], freeByWeekday: [Sun..Sat], refuses: {class: reason}, asks: [...] } */
+  /** {name, prefix, summary, minKg, maxKg, runsOn: [0-6], freeByWeekday: [Sun..Sat], refuses: {class: reason}, asks: [{field, question, answers: {yes, no}, exampleAnswer}] } Each ask is a yes or no question: answers gives clearer words than Yes and No, and exampleAnswer fills in a form. */
   get profile() { throw new Error("A partner must define its profile."); }
   /** Refuse a route: return a reason, or "". */
   routeProblem() { return ""; }
