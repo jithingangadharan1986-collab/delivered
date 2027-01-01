@@ -4,6 +4,7 @@
 .desk .actions { align-items: center; margin-top: 16px; }
 .staff-form .actions { margin-top: 0; }
 .tick { flex-direction: row; align-items: center; gap: 12px; min-height: 44px; margin-top: 16px; }
+.tick small { font-size: 15px; font-weight: 400; }
 .tick input { width: 22px; min-height: 22px; flex: none; accent-color: var(--brand); }
 #access h3 { font-size: 18px; margin: 20px 0 4px; }
 #access ul { list-style: none; margin: 0 0 16px; padding: 0; max-width: 640px; }

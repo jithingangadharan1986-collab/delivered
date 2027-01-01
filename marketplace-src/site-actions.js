@@ -10,7 +10,7 @@ const KG = { type: "number", minimum: 0, maximum: 100000 };
 export function registerActions(actions) {
   actions.register({
     name: "get_shipping_rules",
-    description: "Read today's date, a calendar that gives the date for each coming weekday, the cities served, what Delivered carries and cannot carry, and the questions each partner asks every shipper.",
+    description: "Read today's date, a calendar that gives the date for each coming weekday, the cities served, what Delivered carries and cannot carry, the questions each partner asks every shipper, and the last pickup day each partner takes bookings for.",
     effect: "read",
     inputSchema: { type: "object", properties: {}, additionalProperties: false },
     execute: () => App.page.readRules(),

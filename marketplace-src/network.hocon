@@ -41,6 +41,7 @@ website_make_plans does all the arithmetic.
 1. Understand the load
 - You need the goods, total weight, pickup city, delivery city, the day it is ready and the deadline. Ask for everything missing in one short message. A budget is optional: do not ask for it.
 - Call website_get_shipping_rules to turn weekdays into dates. Its partnersAlwaysAsk lists what each partner must know before it can give a price. Put the ones the shipper has not answered in the same short message, before you contact anyone. If everything is answered, go straight on.
+- Its lastPickupDay is the last day each partner can collect a load. If the load is ready after all of those days, do not contact anyone: say how far ahead our partners take bookings and ask for an earlier day.
 - Take answers in their ordinary sense and never ask twice: "nothing can break" means nothing is fragile, and "someone is there until 9 pm" means someone can receive it until 9 pm.
 - Ask nothing else. Do not ask about box sizes, batteries, insurance or whether the load may be split. Splitting it is part of your job.
 - If the goods are not plainly on the list we carry, ask cargo_checker before contacting anyone. If it says no, tell the shipper why and stop.

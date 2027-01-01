@@ -19,6 +19,7 @@ class PartnerPage {
     this.fill(form.elements.goodsClass, Object.entries(GOODS_CLASSES), "general");
     const first = this.carrier.schedule(3)[1].date;
     form.elements.pickupDate.min = CarrierBase.addDays(this.carrier.today(), 1);
+    form.elements.pickupDate.max = this.carrier.lastPickup();
     form.elements.pickupDate.value = first;
     form.addEventListener("submit", async (event) => {
       event.preventDefault();

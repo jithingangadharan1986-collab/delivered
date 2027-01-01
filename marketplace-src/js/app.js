@@ -298,6 +298,11 @@ class DeliveredPage {
       this.stop("#list-stop", "The delivery day is too early", "Choose a day after the load is ready.");
       return;
     }
+    const last = Object.values(this.lastPickups ?? {}).sort().at(-1);
+    if (last && form.ready.value > last) {
+      this.stop("#list-stop", "That day is too far ahead", `Our partners take loads that are ready by ${DeliveredPage.longDay(last)}. Choose an earlier day.`);
+      return;
+    }
     const kg = Number(form.weightKg.value).toLocaleString("en-IN");
     const budget = form.budget.value ? ` My budget is ₹${Number(form.budget.value).toLocaleString("en-IN")}.` : "";
     this.ask(`I need to move ${kg} kg of ${form.product.value.toLowerCase()} from ${form.from.value} to ${form.to.value}. They're ready on ${DeliveredPage.longDay(form.ready.value)} and must arrive by ${DeliveredPage.longDay(form.by.value)}.${budget}`, "#list-stop");
@@ -745,6 +750,7 @@ class DeliveredPage {
     const rows = [];
     const answers = await PartnerSpace.read(PARTNERS);
     this.partnerAsks = Object.fromEntries(answers.filter(({ asks }) => asks.length).map(({ partner, asks }) => [partner.name, asks]));
+    this.lastPickups = Object.fromEntries(answers.filter(({ lastPickup }) => lastPickup).map(({ partner, lastPickup }) => [partner.name, lastPickup]));
     for (const { partner, days } of answers) {
       if (!days) {
         const row = node("tr");
@@ -784,6 +790,7 @@ class DeliveredPage {
       weCannotCarry: Object.fromEntries(REFUSE.map((item) => [item.name, item.why])),
       partners: PARTNERS.map((partner) => partner.name),
       partnersAlwaysAsk: this.partnerAsks ?? {},
+      lastPickupDay: this.lastPickups ?? {},
     };
   }
 }

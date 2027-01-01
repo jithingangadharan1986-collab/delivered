@@ -84,6 +84,17 @@ export class CarrierBase {
       // Without an answer, keep the space last read.
     }
   }
+  /** Bookings open 30 days ahead: the last day in that time on which this partner runs. */
+  lastPickup() {
+    let iso = CarrierBase.addDays(this.today(), 30);
+    while (!this.profile.runsOn.includes(CarrierBase.weekday(iso))) {
+      iso = CarrierBase.addDays(iso, -1);
+    }
+    return iso;
+  }
+  tooFarAhead() {
+    return this.refuse(`We take bookings up to 30 days ahead. The last pickup day is ${CarrierBase.dayLabel(this.lastPickup())}.`);
+  }
   /** The next days this partner runs, with the space left on each. */
   schedule(count = 6) {
     const days = [];
@@ -110,6 +121,7 @@ export class CarrierBase {
       cities: CITIES,
       weightKg: { least: p.minKg, most: p.maxKg },
       nextPickups: this.schedule(),
+      lastPickup: this.lastPickup(),
       asksEveryShipper: p.asks,
       cannotCarry: cannot,
       pricing: p.pricing,
@@ -185,11 +197,17 @@ export class CarrierBase {
     const total = Number(load.weightKg);
     const tomorrow = CarrierBase.addDays(this.today(), 1);
     const start = load.earliestPickup > tomorrow ? load.earliestPickup : tomorrow;
+    if (start > this.lastPickup()) {
+      return this.tooFarAhead();
+    }
     const rate = this.price(load, km);
     const inTime = [];
     const later = [];
     for (let i = 0; i < 21 && inTime.length < 6 && later.length < 2; i += 1) {
       const date = CarrierBase.addDays(start, i);
+      if (date > this.lastPickup()) {
+        break;
+      }
       const kg = Math.min(total, p.maxKg, this.freeKg(date));
       if (!p.runsOn.includes(CarrierBase.weekday(date)) || kg < p.minKg) {
         continue;
@@ -238,8 +256,8 @@ export class CarrierBase {
     if (date <= this.today()) {
       return refuse(`The earliest pickup is ${this.schedule(1)[0].label}.`, { nextPickups: this.schedule(3) });
     }
-    if (date > CarrierBase.addDays(this.today(), 30)) {
-      return refuse("We take bookings up to 30 days ahead.");
+    if (date > this.lastPickup()) {
+      return this.tooFarAhead();
     }
     if (!p.runsOn.includes(CarrierBase.weekday(date))) {
       return refuse(`We do not pick up on ${CarrierBase.dayLabel(date)}.`, { nextPickups: this.schedule(3) });
